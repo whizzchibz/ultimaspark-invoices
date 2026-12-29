@@ -9,3 +9,6 @@ Move Supabase configuration into Pages runtime bindings, restrict API routes and
 
 ## 1.0.0
 Mobile app shell, integrated reports, personal signup number, and verified account controls for invitations and administration.
+
+## 1.1.0
+Searchable superadmin directory, manual verification, password resets, suspension, account deletion and read-only review. Cloudflare Turnstile on authentication forms, enforced by Supabase. Restrict inline scripts and check active sessions.

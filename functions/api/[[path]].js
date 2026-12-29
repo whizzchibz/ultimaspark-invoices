@@ -7,7 +7,7 @@ export async function onRequest({request:r,env}) {
   if(!env.TURNSTILE_SITE_KEY)return fail(503)
   return Response.json({sitekey:env.TURNSTILE_SITE_KEY},{headers:{'cache-control':'no-store'}})
  }
- if(Number(r.headers.get('content-length'))>2097152)return fail(413)
+ if(Number(r.headers.get('content-length'))>(path.startsWith('/auth/')||path.startsWith('/functions/')?16384:2097152))return fail(413)
  let body=r.body
  if(path==='/number'&&method==='GET'){
   if(!env.NUMBER_SECRET)return fail(503)
@@ -21,7 +21,7 @@ export async function onRequest({request:r,env}) {
  }
  const auth=method==='POST'&&/^\/auth\/v1\/(signup|recover|token|logout)$/.test(path)
  const user=['GET','PUT'].includes(method)&&path==='/auth/v1/user'
- const rpc=method==='POST'&&path==='/rest/v1/rpc/workspace'
+ const rpc=method==='POST'&&['/rest/v1/rpc/workspace','/rest/v1/rpc/account_control','/functions/v1/account-admin'].includes(path)
  const logo=['GET','POST'].includes(method)&&/^\/storage\/v1\/object\/(?:authenticated\/)?brand-v1\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.png$/i.test(path)
  if(!auth&&!user&&!rpc&&!logo)return fail(404)
  const bearer=r.headers.get('authorization')||''

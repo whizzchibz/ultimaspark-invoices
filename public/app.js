@@ -39,6 +39,7 @@ async function humanCheck(){
   widget=window.turnstile.render(el,{sitekey,size:el.clientWidth<300?'compact':'flexible',theme:'light',action:loginMode})
  }catch{widgetLoader=null;el.textContent='Security check unavailable. Reload the app to retry.'}
 }
+modal.addEventListener('close',()=>{if(!modal.open&&modal.querySelector('[data-submit="account-reset"]'))modal.replaceChildren()})
 let numberCheck
 async function refreshNumber(){
  const output=$('digits')
@@ -95,8 +96,9 @@ async function boot(){
 }
 function invitations(){return me.invites.map(i=>`<div class="card row">Join ${esc(i.name)} as ${esc(i.role)} ${btn('Accept invitation','join',i.id,'primary')}</div>`).join('')}
 function onboarding(){app.scrollTop=0;nav.innerHTML='';app.innerHTML=invitations()+title('Set up your business',(w?btn('Back','endReview'):'')+(me.chief?btn('Platform admin','platform'):''))+settingsForm({email:me.email,zone:'Africa/Lagos',currency:'NGN'},true)}
+let reviewing=false
 async function refresh(){
- state=await rpc('read');role=state.role;admin=['admin','owner'].includes(role);finance=admin||['accountant','review'].includes(role);write=!['viewer','review'].includes(role)
+ state=await rpc('read',reviewing?{mode:'review'}:{});role=state.role;admin=['admin','owner'].includes(role);finance=admin||['accountant','review'].includes(role);write=!['viewer','review'].includes(role)
  biz=state.settings;if(biz.logo&&role!=='review')await logo(biz.logo)
 }
 const paths=['M3 10L12 3l9 7v11H3zM9 21v-8h6v8','M5 3h14v18H5zM8 8h8M8 12h8M8 16h5','M12 4v16M4 12h16','M5 3h14v18l-4-2-3 2-3-2-4 2zM9 8h6M9 12h5','M4 6h16M4 12h16M4 18h16']
@@ -114,7 +116,7 @@ async function go(next,key='',save=true){
  modal.close();editor=null;$('toast').hidden=true
  if(!w&&next!=='platform')return onboarding()
  page=next;id=key
- if(w)sessionStorage.setItem('view:'+w,JSON.stringify({page,id}))
+ if(w&&!reviewing)sessionStorage.setItem('view:'+w,JSON.stringify({page,id}))
  dock();app.scrollTop=0;scrollTo(0,0)
  if(next==='platform'&&me.chief)return platform()
  if(next==='edit'&&write)return edit(key)
@@ -207,9 +209,50 @@ function team(){
  
  app.innerHTML=title('Team & activity',me.trusted===false?empty('Team invitations require a verified email.'):btn('Invite member','invite','','primary'))+`<div class="card">${state.team.map(m=>line(m.email,m.role,m.role==='owner'||role!=='owner'&&m.role==='admin'?'':btn('Change role','role',m.id)+btn('Remove','remove',m.id,'danger'))).join('')}${(state.pending||[]).map(i=>line(i.email,'Invited · '+i.level,btn('Email draft','inviteDraft',i.email)+btn('Revoke','revoke',i.email))).join('')}</div><section class="card"><h2>Activity</h2>${(state.events||[]).map(e=>line(e.action+' · '+(e.note||''),e.email+' · '+new Date(e.stamp).toLocaleString(),'' )).join('')}</section>`
 }
+let directoryPage=0,directoryQuery='',userRows=[]
+async function control(command,extra={}){
+ const {data,error}=await api.rpc('account_control',{command,...extra})
+ if(error)throw error
+ return data
+}
 async function platform(){
- const orgs=await rpc('platform',{},null)
- app.innerHTML=title('Platform administration',btn('My workspace','home'))+`<section class="card"><h2>${orgs.length} businesses</h2>${orgs.map(o=>line(o.name,o.owner+' · '+o.members+' members · '+o.invoices+' invoices',o.active?btn('Review','review',o.id)+btn('Suspend','suspend',o.id,'danger'):btn('Activate','activate',o.id))).join('')}</section>`
+ const [orgs,result]=await Promise.all([rpc('platform',{},null),control('list',{query_text:directoryQuery,page_index:directoryPage})])
+ if(page!=='platform')return
+ if(directoryPage&&!result.users.length){directoryPage--;return platform()}
+ userRows=result.users
+ const rows=userRows.map(u=>{
+  const status=u.protected?'Superadmin':u.suspended?'Suspended':'Active'
+  const spaces=u.spaces.map(o=>line(o.name,o.role+(o.active?'':' · Suspended'),btn('View workspace','review',o.id))).join('')
+  const actions=u.protected?'':(u.verified||u.suspended?'':btn('Verify manually','account-verify',u.id))+btn('Reset password','account-reset',u.id)+btn(u.suspended?'Restore account':'Suspend account',u.suspended?'account-restore':'account-suspend',u.id)+btn('Delete account','account-delete',u.id,'danger')
+  return '<details class="accountRow"><summary><strong>'+esc(u.name||u.email)+'</strong><small>'+esc(u.email)+' · '+status+' · '+(u.verified?'Verified':'Unverified')+' · '+u.spaces.length+' workspace(s)</small></summary><p>Registered '+esc(new Date(u.created).toLocaleDateString())+' · Last sign-in '+(u.last?esc(new Date(u.last).toLocaleString()):'Never')+'</p><div class="tools">'+actions+'</div><h3>Workspaces</h3>'+(spaces||empty('No workspace yet.'))+'</details>'
+ }).join('')
+ app.innerHTML=title('Platform administration',btn('My workspace',w?'home':'endReview'))+
+ '<section class="card"><h2>Registered users · '+result.total+'</h2><form class="tools" data-submit="searchAccounts">'+field('Search by name or email','query',directoryQuery,'search','maxlength=180')+submit('Search')+btn('Clear','clearAccounts')+'</form>'+
+ (rows||empty('No matching users.'))+'<div class="tools">'+(directoryPage?btn('Previous','prevAccounts'):'')+((directoryPage+1)*30<result.total?btn('Next','nextAccounts'):'')+'</div></section>'+
+ '<section class="card"><h2>Businesses · '+orgs.length+'</h2>'+orgs.map(o=>line(o.name,o.owner+' · '+o.members+' members · '+o.invoices+' invoices',o.active?btn('Review','review',o.id)+btn('Suspend business','suspend',o.id,'danger'):btn('Activate business','activate',o.id))).join('')+'</section>'
+}
+const accountLabels={verify:'Verify manually',reset:'Reset password',suspend:'Suspend account',restore:'Restore account',delete:'Delete account'}
+function accountDialog(action,key){
+ const u=userRows.find(row=>row.id===key)
+ if(!me.chief||!u||u.protected)throw Error('Account protected')
+ const text={verify:'Confirm that you independently verified ownership of this address. This enables team invitations.',reset:'Use a unique password. Share it privately with the account owner. It will not be emailed.',suspend:'Block this user across all their businesses. Other members retain access.',restore:'Allow this account to sign in again.',delete:'Permanently remove sign-in access. Business records and audit history remain. Arrange another administrator first if this is the only owner.'}
+ let body='<p><strong>'+esc(u.email)+'</strong></p>'+empty(text[action])
+ if(action==='reset')body+=field('New password','password','','password','minlength=12 maxlength=72 required autocomplete="new-password"')+field('Repeat new password','repeat','','password','required autocomplete="new-password"')
+ if(action==='delete')body+=field('Type the email above to confirm','confirm','','email','required autocomplete="off"')
+ popup(accountLabels[action],body,'account-'+action,key,accountLabels[action])
+}
+async function updateAccount(action,key,d){
+ const u=userRows.find(row=>row.id===key)
+ if(!me.chief||!u||u.protected)throw Error('Account protected')
+ if(action==='verify')await control('verify',{target_id:key,expected_email:u.email})
+ else{
+  if(action==='reset'&&d.password!==d.repeat)throw Error('Passwords do not match')
+  if(action==='delete'&&d.confirm!==u.email)throw Error('Enter the exact email shown above')
+  const {data,error}=await api.functions.invoke('account-admin',{body:{id:key,email:u.email,action,password:d.password,confirm:d.confirm}})
+  if(error){let message;try{message=(await error.context.json()).message}catch{}throw Error(message||'Update not confirmed. Refresh the directory.')}
+  if(data?.message!=='Account updated')throw Error('Update not confirmed')
+ }
+ modal.close();modal.replaceChildren();await platform();toast('Account updated')
 }
 function edit(key){
  const r=get(key)
@@ -372,6 +415,11 @@ window.reportDelete=async ids=>{
 async function run(a,k,button){
  const r=get(k)
  if(a==='close'){modal.close();return}
+ if(a.startsWith('account-'))return accountDialog(a.slice(8),k)
+ if(['clearAccounts','prevAccounts','nextAccounts'].includes(a)){
+  if(a==='clearAccounts'){directoryQuery='';directoryPage=0}else directoryPage+=a==='nextAccounts'?1:-1
+  app.scrollTop=0;return platform()
+ }
  if(a==='newNumber')return refreshNumber()
  if(a==='authMode')return auth(k)
  if(a==='logout'){await flush();activeSession=null;await api.auth.signOut({scope:'local'});sessionStorage.clear();location.replace('/');return}
@@ -379,8 +427,8 @@ async function run(a,k,button){
  if(a==='create')return go('edit')
  if(a==='newOrg'){await flush();editor=null;return onboarding()}
  if(a==='join'){await rpc('accept',{},k);sessionStorage.setItem('business',k);return location.reload()}
- if(a==='review'){const previous=w;try{w=k;await refresh();await go('home');$('user').innerHTML=btn('End review','endReview')}catch(e){w=previous;throw e}return}
- if(a==='endReview')return location.reload()
+ if(a==='review'){const previous=w;try{await flush();reviewing=true;w=k;await refresh();await go('home','',false);$('user').innerHTML=btn('End review','endReview')}catch(e){reviewing=false;w=previous;throw e}return}
+ if(a==='endReview'){if(reviewing&&!me.workspaces.some(m=>m.active)){reviewing=false;w=null;state=null;biz={};$('user').innerHTML=btn('Sign out','logout');return go('platform','',false)}return location.reload()}
  if(['activate','suspend'].includes(a)){if(confirm(a+' this business?')){await rpc('suspend',{active:a==='activate'},k);await platform()}return}
  if(a==='filter'){filters.choice=k;return book()}
  if(a==='customer')return customerProfile(r)
@@ -428,6 +476,8 @@ async function run(a,k,button){
 }
 async function submitForm(form){
  const a=form.dataset.submit,k=form.dataset.key,r=get(k),d=Object.fromEntries(new FormData(form))
+ if(a==='searchAccounts'){directoryQuery=d.query.trim();directoryPage=0;return platform()}
+ if(a.startsWith('account-'))return updateAccount(a.slice(8),k,d)
  if(a==='auth')return sign(d)
  if(a==='settings'||a==='createOrg')return saveSettings(d,a==='createOrg')
  if(a==='uploadProducts'){if(d.catalogue.size>100000)throw Error('Maximum 100 KB');const items=JSON.parse(await d.catalogue.text());if(!Array.isArray(items)||!items.length||items.length>100||items.some(x=>typeof x.name!=='string'||!x.name.trim()||!currencies.includes(x.currency)||!Number.isSafeInteger(x.price)||x.price<0))throw Error('Invalid catalogue');const seen=new Set(records('product').map(x=>x.data.name));for(const x of items){if(seen.has(x.name))continue;await rpc('save',{kind:'product',version:0,id:uuid(),data:{name:x.name,category:String(x.category||'Services'),currency:x.currency,price:x.price,unit:String(x.unit||'each'),duration:String(x.duration||''),description:String(x.description||'')}});seen.add(x.name)}modal.close();await refresh();return go('products')}
