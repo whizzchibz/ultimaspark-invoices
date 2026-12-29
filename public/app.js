@@ -24,6 +24,21 @@ function popup(name,body,action='',key='',label='Save'){
  modal.innerHTML=`<div class="row"><h2>${esc(name)}</h2>${btn('Close','close')}</div><form data-submit="${action}" data-key="${esc(key)}">${body}<p id="error" role="alert"></p>${action?submit(label):''}</form>`
  if(!modal.open)modal.showModal()
 }
+let widget,widgetLoader
+async function humanCheck(){
+ const el=$('botCheck')
+ try{
+  widgetLoader??=Promise.all([fetch('/api/challenge').then(r=>r.json()),new Promise((ok,bad)=>{
+   const script=document.createElement('script')
+   script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+   script.onload=ok;script.onerror=bad;document.head.append(script)
+  })])
+  const [{sitekey}]=await widgetLoader
+  if(!el.isConnected)return
+  el.textContent=''
+  widget=window.turnstile.render(el,{sitekey,size:el.clientWidth<300?'compact':'flexible',theme:'light',action:loginMode})
+ }catch{widgetLoader=null;el.textContent='Security check unavailable. Reload the app to retry.'}
+}
 let numberCheck
 async function refreshNumber(){
  const output=$('digits')
@@ -41,11 +56,13 @@ async function refreshNumber(){
  }catch{output.textContent='Retry';if($('authMsg'))$('authMsg').textContent='Could not load your number. Tap New number to retry.'}
 }
 function auth(mode='login'){
+ if(widget!=null){window.turnstile.remove(widget);widget=null}
  app.scrollTop=0;loginMode=mode;nav.innerHTML=$('user').innerHTML=''
  const reg=mode==='register',reset=mode==='reset',recover=mode==='recover'
  const label=reg?'Create account':reset?'Send reset link':recover?'Set new password':'Sign in'
- app.innerHTML=`<section class="hero"><div><img src="/spark-192.png" width="65" alt=""><h1>From invoice <br>to paid.</h1><p>Your brand, your customers and your books in one workspace.</p></div><form data-submit="auth"><h2>${label}</h2>${reg?field('Full name','name','','text','required')+field('Phone','phone','','tel'):''}${recover?'':field('Email','email','','email','required autocomplete="email"')}${reset?'':field('Password','password','','password','required minlength="8"')}${reg||recover?field('Confirm password','confirm','','password','required'):''}${reg?'<div class="numberBox"><div class="row"><output id="digits" aria-live="polite"></output><button type="button" data-act="newNumber">New number</button></div><label>Enter the six digits above<input id="numberInput" name="digits" inputmode="numeric" autocomplete="off" required pattern="[0-9]{6}" maxlength="6"></label><p>This opens a personal workspace. Team invitations require a verified email. Keep your password safe. Email recovery is unavailable for unverified accounts.</p></div>':""}${submit(label)}<div class="tools">${btn(mode==='login'?'Create account':'Back to sign in','authMode',mode==='login'?'register':'login')}${mode==='login'?btn('Forgot password','authMode','reset'):''}</div><p id="authMsg" role="status"></p></form></section>`
+ app.innerHTML=`<section class="hero"><div><img src="/spark-192.png" width="65" alt=""><h1>From invoice <br>to paid.</h1><p>Your brand, your customers and your books in one workspace.</p></div><form data-submit="auth"><h2>${label}</h2>${reg?field('Full name','name','','text','required')+field('Phone','phone','','tel'):''}${recover?'':field('Email','email','','email','required autocomplete="email"')}${reset?'':field('Password','password','','password','required minlength="8"')}${reg||recover?field('Confirm password','confirm','','password','required'):''}${reg?'<div class="numberBox"><div class="row"><output id="digits" aria-live="polite"></output><button type="button" data-act="newNumber">New number</button></div><label>Enter the six digits above<input id="numberInput" name="digits" inputmode="numeric" autocomplete="off" required pattern="[0-9]{6}" maxlength="6"></label><p>This opens a personal workspace. Team invitations require a verified email. Keep your password safe. Email recovery is unavailable for unverified accounts.</p></div>':""}<div id="botCheck" style="margin-top:16px"></div>${submit(label)}<div class="tools">${btn(mode==='login'?'Create account':'Back to sign in','authMode',mode==='login'?'register':'login')}${mode==='login'?btn('Forgot password','authMode','reset'):''}</div><p id="authMsg" role="status"></p></form></section>`
  if(reg)refreshNumber()
+ if(!recover)humanCheck()
 }
 async function sign(data){
  const {email,password,name,phone,confirm,digits}=data
@@ -54,8 +71,11 @@ async function sign(data){
   if(digits!==numberCheck.code)throw Error('The digits do not match. Try again.')
  }
  if(confirm!==undefined&&confirm!==password)throw Error('Passwords do not match.')
+ const captchaToken=widget==null?'':window.turnstile.getResponse(widget)
+ if(loginMode!=='recover'&&!captchaToken)throw Error('Complete the security check to continue.')
  const url=location.origin+'/'
- const result=await (loginMode==='register'?api.auth.signUp({email,password,options:{emailRedirectTo:url,data:{name,phone,number:{...numberCheck,code:digits}}}}):loginMode==='reset'?api.auth.resetPasswordForEmail(email,{redirectTo:url}):loginMode==='recover'?api.auth.updateUser({password}):api.auth.signInWithPassword({email,password}))
+ const result=await (loginMode==='register'?api.auth.signUp({email,password,options:{captchaToken,emailRedirectTo:url,data:{name,phone,number:{...numberCheck,code:digits}}}}):loginMode==='reset'?api.auth.resetPasswordForEmail(email,{captchaToken,redirectTo:url}):loginMode==='recover'?api.auth.updateUser({password}):api.auth.signInWithPassword({email,password,options:{captchaToken}}))
+ if(widget!=null)window.turnstile.reset(widget)
  if(result.error)throw result.error
  if(loginMode==='reset'||loginMode==='register'&&!result.data.session){$('authMsg').textContent='Check your inbox for the next step.';return}
  await boot()

@@ -3,6 +3,11 @@ export async function onRequest({request:r,env}) {
  const u=new URL(r.url), path=u.pathname.slice(4), method=r.method
  const fail=status=>Response.json({message:'Request unavailable'},{status,headers:{'cache-control':'no-store'}})
  if(r.headers.has('origin')&&r.headers.get('origin')!==u.origin)return fail(403)
+ if(path==='/challenge'&&method==='GET'){
+  if(!env.TURNSTILE_SITE_KEY)return fail(503)
+  return Response.json({sitekey:env.TURNSTILE_SITE_KEY},{headers:{'cache-control':'no-store'}})
+ }
+ if(Number(r.headers.get('content-length'))>2097152)return fail(413)
  let body=r.body
  if(path==='/number'&&method==='GET'){
   if(!env.NUMBER_SECRET)return fail(503)
@@ -12,7 +17,7 @@ export async function onRequest({request:r,env}) {
   if(!env.NUMBER_SECRET)return fail(503)
   const data=await r.json().catch(()=>null)
   if(!await valid(env.NUMBER_SECRET,data?.data?.number||{}))return Response.json({message:'Enter the current six digits. Refresh the number if it expired.'},{status:400})
-  body=JSON.stringify({email:data.email,password:data.password,data:{name:data.data.name,phone:data.data.phone}})
+  body=JSON.stringify({email:data.email,password:data.password,gotrue_meta_security:{captcha_token:data.gotrue_meta_security?.captcha_token},data:{name:data.data.name,phone:data.data.phone}})
  }
  const auth=method==='POST'&&/^\/auth\/v1\/(signup|recover|token|logout)$/.test(path)
  const user=['GET','PUT'].includes(method)&&path==='/auth/v1/user'
