@@ -28,3 +28,30 @@ assert.ok(await valid(secret,number))
 assert.ok(!await valid(secret,{...number,code:'000000'}))
 assert.ok(!await valid(secret,{...number,expires:0}))
 assert.ok(!await valid(crypto.randomUUID(),number))
+
+const password=crypto.randomUUID()
+const digest=(await import('node:crypto')).createHash('sha1').update(password).digest('hex').toUpperCase()
+let count=4,forwarded=0
+global.fetch=async(url,o)=>{
+ if(typeof url==='string'){
+  assert.equal(url,'https://api.pwnedpasswords.com/range/'+digest.slice(0,5))
+  assert.equal(o.headers['Add-Padding'],'true')
+  assert.equal(o.headers.authorization,undefined)
+  assert.equal(o.body,undefined)
+  if(count===-1)throw Error()
+  if(count===-2)return new Response('invalid')
+  return new Response('A'.repeat(35)+':1\r\n'+digest.slice(5)+':'+count)
+ }
+ forwarded++
+ assert.equal(JSON.parse(o.body).password,password)
+ return Response.json({})
+}
+for(const [method,path] of [['POST','signup'],['PUT','user']]){
+ for(const [n,status] of [[4,422],[-1,503],[-2,503],[0,200]]){
+  count=n
+  const request=new Request('https://example.org/api/auth/v1/'+path,{method,headers:{authorization:'Bearer aaa.bbb.ccc'},body:JSON.stringify({password,data:{number}})})
+  assert.equal((await onRequest({request,env:{...env,NUMBER_SECRET:secret}})).status,status)
+ }
+}
+assert.equal(forwarded,2)
+console.log('PASS leaked password, padding, outages and safe forwarding')

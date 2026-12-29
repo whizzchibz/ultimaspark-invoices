@@ -1,3 +1,22 @@
+// SHA-1 is used only for the Pwned Passwords range protocol.
+export async function passwordCheck(password,send=fetch){
+ const reject=(status,message)=>Response.json({message},{status,headers:{'Cache-Control':'no-store'}})
+ if(typeof password!=='string'||!password||new TextEncoder().encode(password).length>72)
+  return reject(422,'Enter a password of up to 72 bytes.')
+ try{
+  const bytes=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(password))
+  const hex=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()
+  const r=await send('https://api.pwnedpasswords.com/range/'+hex.slice(0,5),{
+   headers:{'Add-Padding':'true','User-Agent':'Ultinvoice-Password-Check'},redirect:'error',signal:AbortSignal.timeout(6000)
+  })
+  if(!r.ok)throw Error()
+  const rows=(await r.text()).trim().split(/\r?\n/)
+  if(!rows.every(row=>/^[A-F0-9]{35}:\d+$/.test(row))||!rows.some(row=>Number(row.slice(36))>0))throw Error()
+  if(rows.some(row=>row.startsWith(hex.slice(5)+':')&&Number(row.slice(36))>0))
+   return reject(422,'This password appeared in a data breach. Choose a different, unique password.')
+  return null
+ }catch{return reject(503,'Password safety check unavailable. Please try again shortly.')}
+}
 // Supabase Edge Function: account-admin. Privileged credentials stay in Supabase.
 export async function handle(req, env, send=fetch) {
  const reply=(status,message)=>Response.json({message},{status,headers:{'Cache-Control':'no-store'}})
@@ -19,6 +38,10 @@ export async function handle(req, env, send=fetch) {
   if(!check.ok)return reply(409,'Refresh the directory and try again')
   const current=await check.json()
   if(current.id!==data.id||current.email!==data.email)return reply(409,'Account changed. Refresh the directory.')
+  if(data.action==='reset'){
+   const denied=await passwordCheck(data.password,send)
+   if(denied)return denied
+  }
   const remove=data.action==='delete'
   const payload=remove?{should_soft_delete:true}:data.action==='reset'?{password:data.password}:{ban_duration:data.action==='restore'?'none':'876000h'}
   const response=await send(endpoint,{headers,method:remove?'DELETE':'PUT',body:JSON.stringify(payload),redirect:'error'})

@@ -49,6 +49,10 @@ const fingerprints=async()=>console.log((await db.query("select proname,md5(rege
 await fingerprints()
 await db.exec("alter table storage.objects enable row level security;grant usage on schema storage to authenticated,anon;grant select,insert on storage.objects to authenticated,anon;")
 await db.exec(fs.readFileSync('isolation.sql','utf8'))
+await db.exec(fs.readFileSync('security.sql','utf8'))
+assert.equal((await db.query("select count(*)::int n from pg_proc where pronamespace='public'::regnamespace and prosecdef and (has_function_privilege('authenticated',oid,'execute') or has_function_privilege('anon',oid,'execute'))")).rows[0].n,0)
+assert.equal((await db.query("select has_schema_privilege('authenticated','invoice_internal','create') or has_schema_privilege('anon','invoice_internal','usage') as unsafe")).rows[0].unsafe,false)
+
 await fingerprints()
 await db.exec('set role authenticated')
 const second=await act(b,'create',null,{data:{name:'Private B'}})

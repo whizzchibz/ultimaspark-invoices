@@ -4,6 +4,7 @@ const id=crypto.randomUUID(),email='member@example.org',password=crypto.randomUU
 const env={get:key=>key==='SUPABASE_URL'?'https://example.invalid':key}
 let allowed=false, last=null, calls=0
 const send=async(url,opts)=>{
+ if(url.startsWith('https://api.pwnedpasswords.com/range/'))return new Response('F'.repeat(35)+':1')
  if(url.endsWith('/account_control')){
   assert.equal(opts.headers.authorization,'Bearer local')
   assert.ok(!opts.body.includes(password))

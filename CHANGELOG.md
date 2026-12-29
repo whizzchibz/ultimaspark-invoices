@@ -18,3 +18,6 @@ Share invoice and receipt PDFs from lists, detail views, customer history and re
 
 ## 1.2.1
 Restrict each workspace and its logo storage to its owner, retain audited superadmin review and disable invitations. Apply isolation.sql after accounts.sql. Add two-way authorization and RLS regression tests.
+
+## 1.2.2
+Move privileged RPC implementations into invoice_internal and check new passwords against Pwned Passwords.

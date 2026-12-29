@@ -1,3 +1,4 @@
+import {passwordCheck} from '../../account-admin.mjs'
 import {issue,valid} from '../../challenge.mjs'
 export async function onRequest({request:r,env}) {
  const u=new URL(r.url), path=u.pathname.slice(4), method=r.method
@@ -17,6 +18,8 @@ export async function onRequest({request:r,env}) {
   if(!env.NUMBER_SECRET)return fail(503)
   const data=await r.json().catch(()=>null)
   if(!await valid(env.NUMBER_SECRET,data?.data?.number||{}))return Response.json({message:'Enter the current six digits. Refresh the number if it expired.'},{status:400})
+  const denied=await passwordCheck(data.password)
+  if(denied)return denied
   body=JSON.stringify({email:data.email,password:data.password,gotrue_meta_security:{captcha_token:data.gotrue_meta_security?.captcha_token},data:{name:data.data.name,phone:data.data.phone}})
  }
  const auth=method==='POST'&&/^\/auth\/v1\/(signup|recover|token|logout)$/.test(path)
@@ -29,6 +32,12 @@ export async function onRequest({request:r,env}) {
  if(!signed&&(!auth||path.endsWith('/logout')))return fail(401)
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=env
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!key?.startsWith('sb_publishable_'))return fail(503)
+ if(user&&method==='PUT'){
+  const data=await r.json().catch(()=>null)
+  const denied=await passwordCheck(data?.password)
+  if(denied)return denied
+  body=JSON.stringify({password:data.password})
+ }
  const dest=new URL(path,url)
  if(auth){
   if(path.endsWith('/token')){

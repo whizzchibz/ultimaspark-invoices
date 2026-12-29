@@ -10,6 +10,7 @@ await db.exec("alter table auth.users add column last_sign_in_at timestamptz,add
 await db.exec(fs.readFileSync('accounts.sql','utf8'))
 await db.query('insert into stage.platform values($1)',[b])
 await db.exec(fs.readFileSync('isolation.sql','utf8'))
+await db.exec(fs.readFileSync('security.sql','utf8'))
 await db.exec('set role authenticated')
 async function act(user,op,w=null,p={}){
 await db.query("select set_config('stage.person',$1,false)",[user])
