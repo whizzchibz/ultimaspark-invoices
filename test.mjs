@@ -5,11 +5,23 @@ const db=new PGlite(),a=crypto.randomUUID(),b=crypto.randomUUID(),id=crypto.rand
 try{
 await db.exec("create role authenticated; create role anon;create schema auth;create schema storage;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql as 'select current_setting(''stage.person'')::uuid';create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);create table storage.objects(bucket_id text,name text);insert into auth.users values('"+a+"','a@example.org',now()),('"+b+"','b@example.org',now());")
 await db.exec(fs.readFileSync('schema.sql','utf8').replace(/^\uFEFF/,''))
+await db.exec(fs.readFileSync('personal.sql','utf8'))
+const personal=crypto.randomUUID()
+await db.query("insert into auth.users values($1,'personal@example.org',now())",[personal])
+await db.query("insert into stage.platform values($1)",[a])
 await db.exec('set role authenticated')
 async function act(user,op,w=null,p={}){
 await db.query("select set_config('stage.person',$1,false)",[user])
 return (await db.query('select public.workspace($1,$2,$3) as result',[op,w,JSON.stringify(p)])).rows[0].result}
 const w=await act(a,'create',null,{data:{name:'Fresh'}})
+assert.equal((await act(a,'home')).chief,true)
+assert.equal((await act(personal,'home')).chief,false)
+const personalOrg=await act(personal,'create',null,{data:{name:'Personal'}})
+await assert.rejects(act(personal,'invite',personalOrg,{role:'viewer',email:'a@example.org'}),/verified email/)
+await act(a,'invite',w,{role:'viewer',email:'personal@example.org'})
+assert.deepEqual((await act(personal,'home')).invites,[])
+await assert.rejects(act(personal,'accept',w),/verified email/)
+await assert.rejects(act(personal,'read',w),/Access denied/)
 await assert.rejects(act(b,'read',w),/Access denied/)
 await assert.rejects(db.query('select * from stage.org'))
 const invoice={kind:'invoice',id,version:0,data:{customer:'Sample',currency:'USD',issued:'2026-01-01',items:[{name:'Project',qty:2,price:2500}],discount:0,tax:0}}

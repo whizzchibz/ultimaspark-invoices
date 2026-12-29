@@ -1,7 +1,19 @@
+import {issue,valid} from '../../challenge.mjs'
 export async function onRequest({request:r,env}) {
  const u=new URL(r.url), path=u.pathname.slice(4), method=r.method
  const fail=status=>Response.json({message:'Request unavailable'},{status,headers:{'cache-control':'no-store'}})
  if(r.headers.has('origin')&&r.headers.get('origin')!==u.origin)return fail(403)
+ let body=r.body
+ if(path==='/number'&&method==='GET'){
+  if(!env.NUMBER_SECRET)return fail(503)
+  return Response.json(await issue(env.NUMBER_SECRET),{headers:{'cache-control':'private, no-store'}})
+ }
+ if(path==='/auth/v1/signup'&&method==='POST'){
+  if(!env.NUMBER_SECRET)return fail(503)
+  const data=await r.json().catch(()=>null)
+  if(!await valid(env.NUMBER_SECRET,data?.data?.number||{}))return Response.json({message:'Enter the current six digits. Refresh the number if it expired.'},{status:400})
+  body=JSON.stringify({email:data.email,password:data.password,data:{name:data.data.name,phone:data.data.phone}})
+ }
  const auth=method==='POST'&&/^\/auth\/v1\/(signup|recover|token|logout)$/.test(path)
  const user=['GET','PUT'].includes(method)&&path==='/auth/v1/user'
  const rpc=method==='POST'&&path==='/rest/v1/rpc/workspace'
@@ -25,7 +37,7 @@ export async function onRequest({request:r,env}) {
  if(signed)headers.set('authorization',bearer)
  for(const h of ['content-type','x-supabase-api-version','x-upsert'])if(r.headers.has(h))headers.set(h,r.headers.get(h))
  try{
-  const upstream=await fetch(dest,{method,headers,body:r.body,redirect:'manual'})
+  const upstream=await fetch(dest,{method,headers,body,redirect:'manual'})
   if(upstream.status>=300&&upstream.status<400)return fail(502)
   const out=new Headers({'cache-control':'private, no-store','x-content-type-options':'nosniff'})
   for(const h of ['content-type','retry-after','x-sb-error-code'])if(upstream.headers.has(h))out.set(h,upstream.headers.get(h))

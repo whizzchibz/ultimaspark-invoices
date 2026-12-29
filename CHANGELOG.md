@@ -6,3 +6,6 @@ Initial private staging baseline. Includes separate workspaces, team roles, busi
 
 ## 1.0.0-rc.2
 Move Supabase configuration into Pages runtime bindings, restrict API routes and scan for publishable keys.
+
+## 1.0.0
+Mobile app shell, integrated reports, personal signup number, and verified account controls for invitations and administration.

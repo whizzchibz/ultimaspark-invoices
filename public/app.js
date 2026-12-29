@@ -8,7 +8,7 @@ let me,w,state,biz={},page='home',id='',role,admin,finance,write,editor,delay,se
 const records=k=>state.entries.filter(x=>x.kind===k),invoices=()=>records('invoice'),get=i=>state?.entries.find(x=>x.id===i)
 function today(value=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:biz.zone||'Africa/Lagos'}).format(new Date(value))}
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(notice);notice=setTimeout(()=>t.hidden=true,5000)}
-function fail(e){const msg=e.message||String(e);if(modal.open){$('error').textContent=msg}else toast(msg)}
+function fail(e){const msg=e.message||String(e);if($('authMsg')&&!modal.open){$('authMsg').textContent=msg;return}if(modal.open){$('error').textContent=msg}else toast(msg)}
 async function rpc(op,p={},org=w){
  const {data,error}=await api.rpc('workspace',{op,p,w:org||null});if(error)throw error;return data
 }
@@ -24,19 +24,40 @@ function popup(name,body,action='',key='',label='Save'){
  modal.innerHTML=`<div class="row"><h2>${esc(name)}</h2>${btn('Close','close')}</div><form data-submit="${action}" data-key="${esc(key)}">${body}<p id="error" role="alert"></p>${action?submit(label):''}</form>`
  if(!modal.open)modal.showModal()
 }
+let numberCheck
+async function refreshNumber(){
+ const output=$('digits')
+ if(!output)return
+ numberCheck=null
+ output.textContent='…'
+ $('numberInput').value=''
+ try{
+  const res=await fetch('/api/number',{cache:'no-store'})
+  if(!res.ok)throw Error()
+  const value=await res.json()
+  if(output!==$('digits'))return
+  numberCheck=value
+  output.textContent=value.code
+ }catch{output.textContent='Retry';if($('authMsg'))$('authMsg').textContent='Could not load your number. Tap New number to retry.'}
+}
 function auth(mode='login'){
- loginMode=mode;nav.innerHTML=$('user').innerHTML=''
+ app.scrollTop=0;loginMode=mode;nav.innerHTML=$('user').innerHTML=''
  const reg=mode==='register',reset=mode==='reset',recover=mode==='recover'
  const label=reg?'Create account':reset?'Send reset link':recover?'Set new password':'Sign in'
- app.innerHTML=`<section class="hero"><div><img src="/spark-192.png" width="65" alt=""><h1>From invoice<br>to paid.</h1><p>Your brand, your customers and your books in one workspace.</p></div><form data-submit="auth"><h2>${label}</h2><p class="hint">Staging only. Use sample records. Email delivery is in test mode.</p>${reg?field('Full name','name','','text','required')+field('Phone','phone','','tel'):''}${recover?'':field('Email','email','','email','required autocomplete="email"')}${reset?'':field('Password','password','','password','required minlength="8"')}${reg||recover?field('Confirm password','confirm','','password','required'):''}${submit(label)}<div class="tools">${btn(mode==='login'?'Create account':'Back to sign in','authMode',mode==='login'?'register':'login')}${mode==='login'?btn('Forgot password','authMode','reset'):''}</div><p id="authMsg" role="status"></p></form></section>`
+ app.innerHTML=`<section class="hero"><div><img src="/spark-192.png" width="65" alt=""><h1>From invoice <br>to paid.</h1><p>Your brand, your customers and your books in one workspace.</p></div><form data-submit="auth"><h2>${label}</h2>${reg?field('Full name','name','','text','required')+field('Phone','phone','','tel'):''}${recover?'':field('Email','email','','email','required autocomplete="email"')}${reset?'':field('Password','password','','password','required minlength="8"')}${reg||recover?field('Confirm password','confirm','','password','required'):''}${reg?'<div class="numberBox"><div class="row"><output id="digits" aria-live="polite"></output><button type="button" data-act="newNumber">New number</button></div><label>Enter the six digits above<input id="numberInput" name="digits" inputmode="numeric" autocomplete="off" required pattern="[0-9]{6}" maxlength="6"></label><p>This opens a personal workspace. Team invitations require a verified email. Keep your password safe. Email recovery is unavailable for unverified accounts.</p></div>':""}${submit(label)}<div class="tools">${btn(mode==='login'?'Create account':'Back to sign in','authMode',mode==='login'?'register':'login')}${mode==='login'?btn('Forgot password','authMode','reset'):''}</div><p id="authMsg" role="status"></p></form></section>`
+ if(reg)refreshNumber()
 }
 async function sign(data){
- const {email,password,name,phone,confirm}=data
+ const {email,password,name,phone,confirm,digits}=data
+ if(loginMode==='register'){
+  if(!numberCheck||numberCheck.expires<Date.now()){await refreshNumber();throw Error('Enter the new number to continue.')}
+  if(digits!==numberCheck.code)throw Error('The digits do not match. Try again.')
+ }
  if(confirm!==undefined&&confirm!==password)throw Error('Passwords do not match.')
  const url=location.origin+'/'
- const result=await (loginMode==='register'?api.auth.signUp({email,password,options:{emailRedirectTo:url,data:{name,phone}}}):loginMode==='reset'?api.auth.resetPasswordForEmail(email,{redirectTo:url}):loginMode==='recover'?api.auth.updateUser({password}):api.auth.signInWithPassword({email,password}))
+ const result=await (loginMode==='register'?api.auth.signUp({email,password,options:{emailRedirectTo:url,data:{name,phone,number:{...numberCheck,code:digits}}}}):loginMode==='reset'?api.auth.resetPasswordForEmail(email,{redirectTo:url}):loginMode==='recover'?api.auth.updateUser({password}):api.auth.signInWithPassword({email,password}))
  if(result.error)throw result.error
- if(loginMode==='reset'||loginMode==='register'&&!result.data.session){$('authMsg').textContent='Check your inbox. During testing only approved Supabase team addresses receive authentication emails.';return}
+ if(loginMode==='reset'||loginMode==='register'&&!result.data.session){$('authMsg').textContent='Check your inbox for the next step.';return}
  await boot()
 }
 async function boot(){
@@ -50,20 +71,22 @@ async function boot(){
  if(!w){$('user').innerHTML=btn('Sign out','logout');return onboarding()}
  await refresh()
  const locationData=JSON.parse(sessionStorage.getItem('view:'+w)||'{}')
- await go(locationData.page||'home',locationData.id||'',false)
+ if(location.pathname==='/reports'||location.pathname==='/reports.html'||location.search==='?view=reports'){history.replaceState(null,'','/');await go(finance?'reports':'home','',false)}else await go(locationData.page||'home',locationData.id||'',false)
 }
 function invitations(){return me.invites.map(i=>`<div class="card row">Join ${esc(i.name)} as ${esc(i.role)} ${btn('Accept invitation','join',i.id,'primary')}</div>`).join('')}
-function onboarding(){nav.innerHTML='';app.innerHTML=invitations()+title('Set up your business',(w?btn('Back','endReview'):'')+(me.chief?btn('Platform admin','platform'):''))+settingsForm({email:me.email,zone:'Africa/Lagos',currency:'NGN'},true)}
+function onboarding(){app.scrollTop=0;nav.innerHTML='';app.innerHTML=invitations()+title('Set up your business',(w?btn('Back','endReview'):'')+(me.chief?btn('Platform admin','platform'):''))+settingsForm({email:me.email,zone:'Africa/Lagos',currency:'NGN'},true)}
 async function refresh(){
  state=await rpc('read');role=state.role;admin=['admin','owner'].includes(role);finance=admin||['accountant','review'].includes(role);write=!['viewer','review'].includes(role)
  biz=state.settings;if(biz.logo&&role!=='review')await logo(biz.logo)
 }
 const paths=['M3 10L12 3l9 7v11H3zM9 21v-8h6v8','M5 3h14v18H5zM8 8h8M8 12h8M8 16h5','M12 4v16M4 12h16','M5 3h14v18l-4-2-3 2-3-2-4 2zM9 8h6M9 12h5','M4 6h16M4 12h16M4 18h16']
 function dock(){
- nav.innerHTML=['Home','Invoices',write?'Create':'Customers','Receipts','More'].map((name,i)=>{
- const target=['home','invoices',write?'create':'customers','receipts','more'][i]
- const current=page==='detail'?'invoices':page==='edit'?'create':page
- return `<button data-act="${target}" aria-pressed="${current===target}"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${name}</button>`
+ const items=['Home','Invoices',write?'Create':'Customers','Receipts',...(finance?['Reports']:[]),'More']
+ nav.style.setProperty('--tabs',items.length)
+ nav.innerHTML=items.map((name,i)=>{
+ const target=name.toLowerCase()
+ const current=page==='detail'?'invoices':page==='edit'?'create':items.some(item=>item.toLowerCase()===page)?page:'more'
+ return `<button data-act="${target}" aria-pressed="${current===target}"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="${name==='Reports'?'M4 20V10h4v10zm6 0V4h4v16zm6 0V7h4v13z':name==='Customers'?'M4 21v-3a8 6 0 0 1 16 0v3M12 3a4 4 0 1 0 .01 0':paths[name==='More'?4:i]}"/></svg>${name}</button>`
  }).join('')
 }
 async function go(next,key='',save=true){
@@ -72,14 +95,14 @@ async function go(next,key='',save=true){
  if(!w&&next!=='platform')return onboarding()
  page=next;id=key
  if(w)sessionStorage.setItem('view:'+w,JSON.stringify({page,id}))
- dock();scrollTo(0,0)
+ dock();app.scrollTop=0;scrollTo(0,0)
  if(next==='platform'&&me.chief)return platform()
  if(next==='edit'&&write)return edit(key)
  if(next==='detail'&&get(key))return details(get(key))
  if(next==='reports'&&finance){window.restoringReport=JSON.parse(sessionStorage.getItem('report:'+w)||'null');return reports()}
  if(next==='team'&&admin)return team()
  if(next==='settings'&&role==='owner'){app.innerHTML=title('Business profile')+settingsForm(biz,false);return}
- if(next==='more'){app.innerHTML=title('Workspace')+invitations()+`<p>${esc(me.email)} · ${esc(role)}</p><div class="more">${btn('Customers','customers')+btn('Products & services','products')+(finance?btn('Reports','reports'):'')+(admin?btn('Team & activity','team'):'')+(role==='owner'?btn('Profile & branding','settings')+btn('Payment accounts','banks'):'')+btn('New business','newOrg')+(me.chief?btn('Platform admin','platform'):'')+btn('Sign out','logout')}</div>`;return}
+ if(next==='more'){app.innerHTML=title('Workspace')+invitations()+`<p>${esc(me.email)} · ${esc(role)}${me.trusted===false?' · Email unverified':''}</p><div class="more">${btn('Customers','customers')+btn('Products & services','products')+(finance?btn('Reports','reports'):'')+(admin?btn('Team & activity','team'):'')+(role==='owner'?btn('Profile & branding','settings')+btn('Payment accounts','banks'):'')+btn('New business','newOrg')+(me.chief?btn('Platform admin','platform'):'')+btn('Sign out','logout')}</div>`;return}
  if(next==='invoices')return book()
  if(next==='receipts')return receipts()
  if(next==='banks'&&role==='owner')return banks()
@@ -162,7 +185,7 @@ function bank(key){
 }
 function team(){
  
- app.innerHTML=title('Team & activity',btn('Invite member','invite','','primary'))+`<div class="card">${state.team.map(m=>line(m.email,m.role,m.role==='owner'||role!=='owner'&&m.role==='admin'?'':btn('Change role','role',m.id)+btn('Remove','remove',m.id,'danger'))).join('')}${(state.pending||[]).map(i=>line(i.email,'Invited · '+i.level,btn('Email draft','inviteDraft',i.email)+btn('Revoke','revoke',i.email))).join('')}</div><section class="card"><h2>Activity</h2>${(state.events||[]).map(e=>line(e.action+' · '+(e.note||''),e.email+' · '+new Date(e.stamp).toLocaleString(),'' )).join('')}</section>`
+ app.innerHTML=title('Team & activity',me.trusted===false?empty('Team invitations require a verified email.'):btn('Invite member','invite','','primary'))+`<div class="card">${state.team.map(m=>line(m.email,m.role,m.role==='owner'||role!=='owner'&&m.role==='admin'?'':btn('Change role','role',m.id)+btn('Remove','remove',m.id,'danger'))).join('')}${(state.pending||[]).map(i=>line(i.email,'Invited · '+i.level,btn('Email draft','inviteDraft',i.email)+btn('Revoke','revoke',i.email))).join('')}</div><section class="card"><h2>Activity</h2>${(state.events||[]).map(e=>line(e.action+' · '+(e.note||''),e.email+' · '+new Date(e.stamp).toLocaleString(),'' )).join('')}</section>`
 }
 async function platform(){
  const orgs=await rpc('platform',{},null)
@@ -302,7 +325,7 @@ async function exportDoc(key,share){
  const subject=docName(d,p)+' '+(p?.receipt||d.number)+' · '+d.brand.name
  const message='Dear '+d.customer+',\n\n'+(p?'Thank you for your payment of '+cash(p.amount,d.currency)+'. Your receipt is attached.':d.cancelled?'Please disregard the cancelled invoice '+d.number+'.':'Please find attached your invoice for '+cash(d.total,d.currency)+'. The balance is '+cash(d.due,d.currency)+'.')+'\n\nKind regards,\n'+d.brand.name
  sharing={file,subject,phone:d.phone,d,p}
- popup('Share '+docName(d,p),field('Customer email','email',d.email,'email','required')+select('Message currency','msgCurrency',currencies,d.currency)+field('Units per 1 '+d.currency,'msgRate','','number','min=0.00000001 step=any')+area('Message','message',message)+empty('Test mode · Save the email with its PDF attached. No automatic delivery.')+'<div class="tools">'+btn('Download PDF','copyfile')+btn('Copy message','copytext')+btn('WhatsApp','wa')+(navigator.canShare?.({files:[file]})?btn('Share PDF','native'):'')+'</div>','mail','','Save email draft');shareText()
+ popup('Share '+docName(d,p),field('Customer email','email',d.email,'email','required')+select('Message currency','msgCurrency',currencies,d.currency)+field('Units per 1 '+d.currency,'msgRate','','number','min=0.00000001 step=any')+area('Message','message',message)+empty('Save the draft, then send it from your email app with the PDF attached.')+'<div class="tools">'+btn('Download PDF','copyfile')+btn('Copy message','copytext')+btn('WhatsApp','wa')+(navigator.canShare?.({files:[file]})?btn('Share PDF','native'):'')+'</div>','mail','','Save email draft');shareText()
 }
 function reports(){
  app.innerHTML=title('Reports')+'<iframe title="Reports" src="/reports"></iframe>'
@@ -329,6 +352,7 @@ window.reportDelete=async ids=>{
 async function run(a,k,button){
  const r=get(k)
  if(a==='close'){modal.close();return}
+ if(a==='newNumber')return refreshNumber()
  if(a==='authMode')return auth(k)
  if(a==='logout'){await flush();activeSession=null;await api.auth.signOut({scope:'local'});sessionStorage.clear();location.replace('/');return}
  if(a==='sync'){await refresh();return go(page,id)}
@@ -359,8 +383,8 @@ async function run(a,k,button){
  if(!confirm('Permanently delete '+(r.data.number||r.data.name)+'? Payment audit records will remain.'))return
  await rpc('delete',{id:k,kind:r.kind,version:r.version})
  await refresh();return go(r.kind==='invoice'?'invoices':page)
- }else if(a==='inviteDraft'){const a=document.createElement('a');a.href='mailto:'+encodeURIComponent(k)+'?subject='+encodeURIComponent('Invitation to '+biz.name)+'&body='+encodeURIComponent('You have been invited to join '+biz.name+' on the Ultimaspark staging site. Sign in with this address at '+location.origin+' and accept the invitation within seven days. Test accounts only.');a.click();return}else if(a==='invite'||a==='role'){
- return popup(a==='invite'?'Invite a member':'Change role',`<div class="fields">${a==='invite'?field('Their email','email','','email','required','wide'):''}${select('Role','role',role==='owner'?roles:roles.slice(0,3),state.team.find(m=>m.id===k)?.role,'wide')}</div>`+empty('Test mode. Invitees can accept after signing in with their verified address.'),a,k)
+ }else if(a==='inviteDraft'){const a=document.createElement('a');a.href='mailto:'+encodeURIComponent(k)+'?subject='+encodeURIComponent('Invitation to '+biz.name)+'&body='+encodeURIComponent('You have been invited to join '+biz.name+' on Ultimaspark. Sign in with this address at '+location.origin+' and accept the invitation within seven days.');a.click();return}else if(a==='invite'||a==='role'){
+ return popup(a==='invite'?'Invite a member':'Change role',`<div class="fields">${a==='invite'?field('Their email','email','','email','required','wide'):''}${select('Role','role',role==='owner'?roles:roles.slice(0,3),state.team.find(m=>m.id===k)?.role,'wide')}</div>`+empty('Invitees can accept after signing in with their verified address.'),a,k)
  }else if(a==='revoke'||a==='remove'){
  if(!confirm('Revoke this access?'))return
  await rpc(a,a==='remove'?{id:k}:{email:k})
@@ -498,3 +522,4 @@ function shareText(){
  const val=n=>cash(Math.round(n*(convert?rate:1)),unit)
  form.message.value=convert&&!rate?'':'Dear '+d.customer+',\n\n'+(p?'Thank you for your payment of '+val(p.amount)+'. Your receipt is attached. The balance after payment was '+val(p.balance)+'.':d.cancelled?'Please disregard the cancelled invoice '+d.number+'.':'Please find attached your invoice '+d.number+' for '+val(d.total)+'. The balance is '+val(d.due)+'.')+(convert?'\n\nExchange rate · 1 '+d.currency+' = '+rate+' '+unit+'. The original billing currency remains '+d.currency+'.':'')+'\n\nKind regards,\n'+d.brand.name
 }
+

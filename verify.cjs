@@ -1,7 +1,7 @@
 const {spawn,execFileSync}=require('node:child_process')
 const fs=require('fs')
 const run=f=>execFileSync(process.execPath,[f],{stdio:'inherit'})
-run('test.mjs')
+run('test.mjs');run('signup-test.cjs')
 const child=spawn(process.execPath,['serve.mjs'],{stdio:['ignore','pipe','inherit']})
 let started=false
 child.once('exit',()=>{if(!started)process.exitCode=1})
