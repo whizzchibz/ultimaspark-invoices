@@ -12,3 +12,6 @@ Mobile app shell, integrated reports, personal signup number, and verified accou
 
 ## 1.1.0
 Searchable superadmin directory, manual verification, password resets, suspension, account deletion and read-only review. Cloudflare Turnstile on authentication forms, enforced by Supabase. Restrict inline scripts and check active sessions.
+
+## 1.2.0
+Share invoice and receipt PDFs from lists, detail views, customer history and reports. Supported devices pass the PDF and message directly to the system share menu. Other browsers retain addressed email drafts with embedded attachments.

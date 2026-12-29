@@ -54,3 +54,12 @@
 
 
 .accountRow{padding:15px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.accountRow summary{cursor:pointer;color:#075546}.accountRow summary small{display:block;margin:4px 0 0 17px;color:#47645f}.accountRow[open] summary{margin-bottom:12px}.accountRow h3{margin-top:16px}.accountRow .tools{flex-wrap:wrap}.accountRow:last-child{border-bottom:0}
+
+.attachment{display:flex;align-items:center;gap:12px;background:#eef7f3;border-radius:14px;padding:13px;margin:12px 0}
+.attachment span{border-radius:9px;background:#075546;color:white;font-size:12px;padding:11px 7px;font-weight:700}
+.attachment div{min-width:0}.attachment small{display:block;color:#43615a;margin-top:3px}
+.shareNow{width:100%;min-height:48px;margin-bottom:8px}
+.draftOption{border-top:1px solid var(--line);padding-top:16px}
+form[data-submit=mail] textarea{min-height:150px}
+form[data-submit=mail] button[type=submit]{width:100%}
+.list button[data-act=share]{background:#e4f5ec;border-color:#c2e4d5;color:#075546}

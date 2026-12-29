@@ -3,6 +3,17 @@ if(top===window)location.replace('/?view=reports');
 const el=id=>document.getElementById(id)
 const format=(n,c)=>c+' '+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 const zone=parent.reportBrand().zone||'Africa/Lagos';const wat=iso=>new Intl.DateTimeFormat('sv-SE',{dateStyle:'short',timeStyle:'medium',timeZone:zone}).format(new Date(iso))
+function shareButton(container,r){
+ if(!r.shareId)return
+ const button=add(container,'button','Share PDF','shareDocument')
+ button.type='button'
+ button.addEventListener('keydown',e=>e.stopPropagation())
+ button.onclick=async e=>{
+  e.stopPropagation()
+  button.disabled=true
+  try{await parent.shareReportDocument(r.shareId)}catch(err){alert(err.message)}finally{button.disabled=false}
+ }
+}
 const add=(parent,tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n}
 let cancelled=false,balances=[],overview=true,raw=[],filtered=[],me,ready=false,loaded=''
 async function request(path){return parent.reportSource(path)}
@@ -78,7 +89,7 @@ function drawReport(){
  row.tabIndex=0;row.setAttribute('role','button');row.title='View full invoice'
  row.onclick=()=>parent.showDetails(r.invoice,r.owner).catch(e=>alert(e.message))
  row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click()}}
- cell(r.invoice,cancelled?wat(r.cancelled):r.issued);cell(r.payer,r.account+(cancelled?' · Cancellation reason — '+(r.reason?.trim()||'Not recorded'):''))
+ cell(r.invoice,cancelled?wat(r.cancelled):r.issued);shareButton(row.firstElementChild,r);cell(r.payer,r.account+(cancelled?' · Cancellation reason — '+(r.reason?.trim()||'Not recorded'):''))
  for(const [label,k] of [['Invoiced','total'],['Paid','amount'],[cancelled?'Cancelled balance':'Balance to be paid','balance']]){const n=add(row,'span',format(r[k],r.currency));add(n,'small',label)}
  if(parent.reportAdmin()&&cancelled&&r.cancelled&&r.owner===me.id){
  const bar=add(root,'div','','cancelledTools')
@@ -107,7 +118,7 @@ function drawReport(){
  for(const r of filtered){
  const row=add(root,'div','','line'),cell=(text,detail,tag='span')=>add(add(row,tag,text),'small',detail)
  cell(r.local,'Event #'+r.event);cell(r.payer,r.category+' · '+r.description)
- cell(r.invoice,r.receipt||'No receipt issued');cell(r.account,r.source);cell(format(r.amount,r.currency),'Due '+format(r.balance,r.currency),'b')
+ cell(r.invoice,r.receipt||'No receipt issued');shareButton(row.lastElementChild,r);cell(r.account,r.source);cell(format(r.amount,r.currency),'Due '+format(r.balance,r.currency),'b')
  }
 }
 async function load(){

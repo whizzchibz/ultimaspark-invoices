@@ -172,7 +172,7 @@ function overdue(d){return d.due>0&&d.dueDate&&d.dueDate<today()&&d.state!=='can
 function line(a,b,c){return `<div class="list"><div><b>${esc(a)}</b><small>${esc(b)}</small></div>${c}</div>`}
 function billLine(r){
  const d=r.data
- return line(d.customer||'New draft',[d.number,d.issued,d.job].join(' · '),`<span><b>${cash(d.total,d.currency)}</b><small>${status(d)}${overdue(d)?' · Overdue':''}</small></span>${btn('Open','detail',r.id)}`)
+ return line(d.customer||'New draft',[d.number,d.issued,d.job].join(' · '),`<span><b>${cash(d.total,d.currency)}</b><small>${status(d)}${overdue(d)?' · Overdue':''}</small></span>${btn('Open','detail',r.id)}${d.state!=='draft'&&(write||d.state!=='saved')?btn('Share PDF','share',r.id):''}`)
 }
 function dashboard(){
  const invoicesAll=invoices().filter(r=>['saved','final'].includes(r.data.state)),period=filters.period||'All time'
@@ -188,7 +188,7 @@ function book(){
  const choice=filters.choice||'All',list=invoices().filter(r=>choice==='All'||(choice==='Overdue'?overdue(r.data):status(r.data)===choice))
  app.innerHTML=title('Invoices',write?btn('＋ New invoice','create','','primary'):'')+searchBox()+`<div class="tools">${statusList.map(l=>btn(l,'filter',l,l===choice?'primary':'')).join('')}</div><section class="card" id="rows">${list.map(billLine).join('')||empty('No matching invoices.')}</section>`
 }
-function paymentLine(r){return line(r.snapshot.customer,r.receipt+' · '+r.snapshot.number+' · '+today(r.stamp),`<b>${cash(r.amount,r.snapshot.currency)}</b>${btn('View','receipt',r.id)}`)}
+function paymentLine(r){return line(r.snapshot.customer,r.receipt+' · '+r.snapshot.number+' · '+today(r.stamp),`<b>${cash(r.amount,r.snapshot.currency)}</b>${btn('View','receipt',r.id)}${btn('Share PDF','share',r.id)}`)}
 function receipts(){app.innerHTML=title('Receipts',finance&&write?btn('Record payment','invoices'):'')+searchBox()+`<section class="card" id="rows">${state.payments.filter(p=>get(p.invoice)).map(paymentLine).join('')||empty('Open an invoice to record its first payment.')}</section>`}
 function directory(k){
  const customer=k==='customer'
@@ -318,7 +318,7 @@ function paper(d,p){
 function details(r){
  const d=r.data,payments=state.payments.filter(p=>p.invoice===r.id),draft=d.state==='draft',active=!draft&&!d.cancelled
  app.innerHTML=title(d.number,btn('Invoices','invoices'))+`<div class="grid"><div>${paper(d)}</div><div><section class="card"><span class="tag">${status(d)}</span><h2>${esc(d.customer)}</h2>${empty([d.phone,d.job,d.category].filter(Boolean).join(' · '))}
- <div class="tools">${write&&['saved','draft'].includes(d.state)?btn('Edit','edit',r.id):''}${write?btn('Job status','job',r.id):''}${finance&&active&&d.due&&write?btn('Record payment','pay',r.id,'primary'):''}${!draft&&(write||d.state!=='saved')?btn('Download PDF','pdf',r.id)+btn('Share / Email','share',r.id):''}${admin&&active?btn('Cancel invoice','cancel',r.id,'danger'):''}${admin&&d.cancelled?btn('Delete invoice','erase',r.id,'danger'):''}</div>${d.state==='saved'?empty('Downloading, sharing or recording a payment finalizes this invoice.'):''}</section><div class="card"><h2>Payment history</h2>${payments.map(paymentLine).join('')||empty('No payments recorded.')}</div></div></div>`
+ <div class="tools">${write&&['saved','draft'].includes(d.state)?btn('Edit','edit',r.id):''}${write?btn('Job status','job',r.id):''}${finance&&active&&d.due&&write?btn('Record payment','pay',r.id,'primary'):''}${!draft&&(write||d.state!=='saved')?btn('Download PDF','pdf',r.id)+btn('Share PDF','share',r.id):''}${admin&&active?btn('Cancel invoice','cancel',r.id,'danger'):''}${admin&&d.cancelled?btn('Delete invoice','erase',r.id,'danger'):''}</div>${d.state==='saved'?empty('Downloading, sharing or recording a payment finalizes this invoice.'):''}</section><div class="card"><h2>Payment history</h2>${payments.map(paymentLine).join('')||empty('No payments recorded.')}</div></div></div>`
 }
 async function documentFile(d,p){
  const b=d.brand,doc=new jspdf.jsPDF({unit:'pt',format:'a4'}),cv=document.createElement('canvas')
@@ -375,20 +375,51 @@ function download(file,name=file.name){
  a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 let sharing
+function supportsPDF(file){
+ try{return typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true}catch{return false}
+}
+async function sendAttachment(){
+ const {file,subject}=sharing
+ const form=modal.querySelector('form'),message=form.elements.message.value.trim()
+ if(!form.elements.msgRate.reportValidity())return
+ if(!message)throw Error('Enter a message before sharing.')
+ const payload={files:[file],title:subject,text:message}
+ if(!supportsPDF(file))throw Error('File sharing is unavailable. Use the email draft or save the PDF.')
+ const withMessage=navigator.canShare(payload)
+ if(!withMessage&&!confirm('This device can share only the PDF. Continue without the message?'))return
+ try{await navigator.share(withMessage?payload:{files:[file]})}
+ catch(e){
+  if(e.name==='AbortError')return
+  throw Error('Your device could not share this PDF. Try the email draft or download the PDF.')
+ }
+}
+function attachmentPanel(file,d,p){
+ const subject=docName(d,p)+' '+(p?.receipt||d.number)+' · '+d.brand.name
+ sharing={file,subject,d,p}
+ const native=supportsPDF(file)
+ const contact=[d.customer,d.phone,d.email].filter(Boolean).join(' · ')
+ const attachment='<div class="attachment"><span>PDF</span><div><strong>'+esc(file.name)+'</strong><small>'+Math.ceil(file.size/1024)+' KB · '+esc(contact)+'</small></div></div>'
+ const send=native?btn('Share PDF via WhatsApp or email','native','','primary shareNow')+empty('Choose the app and recipient in the share menu. Some apps omit the message. You can copy it below.') : empty('This browser cannot share files directly. Use the addressed email draft below, or save the PDF to attach in WhatsApp.')
+ popup('Share '+docName(d,p),attachment+send+
+  '<div class="fields">'+select('Message currency','msgCurrency',currencies,d.currency)+field('Units per 1 '+d.currency,'msgRate','','number','min=0.00000001 step=any')+'</div>'+
+  area('Message','message','')+'<div class="tools">'+btn('Copy message','copytext')+btn('Download PDF','copyfile')+'</div>'+
+  '<div class="draftOption"><h3>Addressed email draft</h3>'+empty('Open the .eml file in a compatible mail app to send the message with the PDF attached.')+
+  field('Customer email','email',d.email,'email','required')+'</div>','mail','','Save email draft')
+ modal.scrollTop=0
+ shareText()
+}
 async function exportDoc(key,share){
  const p=state.payments.find(x=>x.id===key),r=get(key)
  let d=p?.snapshot||r?.data
  if(!d||d.state==='draft')return
  if(!p&&d.state==='saved'){
+ if(!write)throw Error('An editor must finalize the invoice before sharing.')
  if(!confirm('Finalize and lock this invoice?'))return
  const result=await rpc('final',{id:key,version:r.version,data:d,kind:'invoice'});d=result.data;await refresh();await go('detail',key)
  }
  const file=await documentFile(d,p)
  if(!share)return download(file)
- const subject=docName(d,p)+' '+(p?.receipt||d.number)+' · '+d.brand.name
- const message='Dear '+d.customer+',\n\n'+(p?'Thank you for your payment of '+cash(p.amount,d.currency)+'. Your receipt is attached.':d.cancelled?'Please disregard the cancelled invoice '+d.number+'.':'Please find attached your invoice for '+cash(d.total,d.currency)+'. The balance is '+cash(d.due,d.currency)+'.')+'\n\nKind regards,\n'+d.brand.name
- sharing={file,subject,phone:d.phone,d,p}
- popup('Share '+docName(d,p),field('Customer email','email',d.email,'email','required')+select('Message currency','msgCurrency',currencies,d.currency)+field('Units per 1 '+d.currency,'msgRate','','number','min=0.00000001 step=any')+area('Message','message',message)+empty('Save the draft, then send it from your email app with the PDF attached.')+'<div class="tools">'+btn('Download PDF','copyfile')+btn('Copy message','copytext')+btn('WhatsApp','wa')+(navigator.canShare?.({files:[file]})?btn('Share PDF','native'):'')+'</div>','mail','','Save email draft');shareText()
+ attachmentPanel(file,d,p)
 }
 function reports(){
  app.innerHTML=title('Reports')+'<iframe title="Reports" src="/reports"></iframe>'
@@ -398,8 +429,12 @@ window.reportAdmin=()=>admin;window.reportBrand=()=>({name:biz.name,logo:logos.g
  const account=biz.name
  const common=d=>({invoice:d.number,category:d.category||'Services',description:d.items.map(x=>x.name).join(', '),payer:d.customer,currency:d.currency,total:d.total,issued:d.issued,account,owner:w})
  if(path==='/me')return {role:'user',email:account,id:w}
- if(path==='/balances'){await refresh();return {rows:invoices().filter(r=>r.data.state!=='draft').map(({data:d})=>({...common(d),amount:d.total-d.due,balance:d.due,cancelled:d.cancelled,reason:d.reason}))}}
- return {rows:state.payments.map(p=>({...common(p.snapshot),amount:p.amount,balance:p.balance,stamp:p.stamp,event:p.receipt,source:p.method,receipt:p.receipt}))}
+ if(path==='/balances'){await refresh();return {rows:invoices().filter(r=>r.data.state!=='draft').map(({data:d,id})=>({...common(d),shareId:write||d.state!=='saved'?id:null,amount:d.total-d.due,balance:d.due,cancelled:d.cancelled,reason:d.reason}))}}
+ return {rows:state.payments.map(p=>({...common(p.snapshot),shareId:p.id,amount:p.amount,balance:p.balance,stamp:p.stamp,event:p.receipt,source:p.method,receipt:p.receipt}))}
+}
+window.shareReportDocument=async key=>{
+ if(!finance||!key)throw Error('Document unavailable')
+ await exportDoc(key,true)
 }
 window.showDetails=async num=>go('detail',invoices().find(r=>r.data.number===num)?.id)
 window.reportDelete=async ids=>{
@@ -460,18 +495,13 @@ async function run(a,k,button){
  else if(a==='cancel')return popup('Cancel invoice',area('Reason for cancellation','reason')+empty('Payment history is retained.'),'cancel',k,'Confirm cancellation')
  else if(a==='receipt'){
  const p=state.payments.find(x=>x.id===k)
- return popup(p.receipt,paper(p.snapshot,p)+'<div class="tools">'+btn('Download PDF','pdf',k)+btn('Share / Email','share',k)+'</div>')
+ return popup(p.receipt,paper(p.snapshot,p)+'<div class="tools">'+btn('Download PDF','pdf',k)+btn('Share PDF','share',k)+'</div>')
  }else if(a==='pay')return popup('Record payment',empty('Balance · '+cash(r.data.due,r.data.currency))+`<div class="fields">${field('Amount','amount',r.data.due/100,'number','required min=.01 step=.01 max='+r.data.due/100)+select('Method','method',['Bank transfer','Cash','Card','Other'])+field('Reference','reference','','text','maxlength=90','wide')}</div>`,'pay',k,'Record & issue receipt')
  else if(a==='pdf'||a==='share')return exportDoc(k,a==='share')
  else if(a==='copyfile')return download(sharing.file)
  else if(a==='copytext'){await navigator.clipboard.writeText(modal.querySelector('textarea').value);$('error').textContent='Message copied';return}
- else if(a==='native'&&!modal.querySelector('form').reportValidity())return
- else if(a==='native')return navigator.share({files:[sharing.file],text:modal.querySelector('textarea').value})
- else if(a==='wa'){
- let phone=(sharing.phone||'').replace(/\D/g,'').replace(/^0(?=[789]\d{9}$)/,'234')
- window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(modal.querySelector('textarea').value),'_blank','noopener')
- $('error').textContent='Attach the saved PDF in WhatsApp before sending.';return
- }else return go(a,k)
+ else if(a==='native')return sendAttachment()
+ else return go(a,k)
  await refresh();await go(page,id)
 }
 async function submitForm(form){

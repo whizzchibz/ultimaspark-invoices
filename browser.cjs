@@ -1,5 +1,6 @@
 const {chromium}=require('playwright-core')
 ;(async()=>{
+const assert=require('node:assert/strict')
 const b=await chromium.launch({channel:'chrome'})
 const p=await b.newPage({viewport:{width:390,height:844},isMobile:true})
 p.setDefaultTimeout(6800)
@@ -7,6 +8,14 @@ p.on('pageerror',e=>console.log('ERROR',e.message));p.on('dialog',d=>d.accept())
 const hit=async name=>p.getByRole('button',{name,exact:true}).first().click()
 const set=async (key,val)=>p.locator('[name='+key+']').first().fill(val)
 try{
+await p.addInitScript(()=>{
+ window.shared=[]
+ Object.defineProperty(navigator,'canShare',{value:d=>d.files?.length===1&&d.files[0] instanceof File})
+ Object.defineProperty(navigator,'share',{value:async({files,text,title,url})=>{
+ const file=files[0]
+ window.shared.push({name:file.name,type:file.type,start:await file.slice(0,5).text(),size:file.size,text,title,url})
+ }})
+})
 await p.goto('http://127.0.0.1:4992')
 await p.waitForSelector('main h1')
 if(await p.locator('form[data-submit=createOrg]').count()){
@@ -23,8 +32,39 @@ const save=async (label,file)=>{const dl=p.waitForEvent('download',{timeout:4500
 await save(p.locator('#modal').getByText('Download PDF'),'sample-receipt.pdf')
 await hit('Close')
 await save(p.locator('main').getByText('Download PDF'),'sample-invoice.pdf')
+let downloads=0
+p.on('download',()=>downloads++)
+const share=async (locator,kind)=>{
+ await locator.click()
+ await p.locator('#modal .shareNow').waitFor()
+ await p.locator('#modal [name=email]').fill('')
+ const previous=await p.evaluate(()=>window.shared.length)
+ await hit('Share PDF via WhatsApp or email')
+ await p.waitForFunction(n=>window.shared.length>n,previous)
+ const data=await p.evaluate(()=>window.shared.at(-1))
+ assert.equal(data.type,'application/pdf')
+ assert.equal(data.start,'%PDF-')
+ assert.ok(data.size>1000&&data.name.endsWith('.pdf'))
+ assert.ok(data.title.startsWith(kind+' ')&&data.title.includes(data.name.slice(0,-4)))
+ assert.ok(data.text.includes('Example buyer')&&data.text.includes(kind==='Receipt'?'Thank you for your payment':'Please find attached your invoice'))
+ assert.equal(data.url,undefined)
+ assert.equal(downloads,0)
+ await hit('Close')
+}
+await share(p.locator('main [data-act=share]').first(),'Invoice')
+await hit('Receipts')
+await share(p.locator('#rows [data-act=share]').first(),'Receipt')
+await hit('View')
+await share(p.locator('#modal [data-act=share]'),'Receipt')
+await hit('Invoices')
+await share(p.locator('#rows [data-act=share]').first(),'Invoice')
 await hit('More');await hit('Reports')
 const f=p.frameLocator('iframe')
+await f.locator('#invoices').click()
+await share(f.locator('.shareDocument').first(),'Invoice')
+await f.locator('#payments').click()
+await share(f.locator('.shareDocument').first(),'Receipt')
+console.log('PASS native invoice and receipt attachments on lists, detail and reports')
 await f.locator('#exportFormat').selectOption('all')
 await save(f.locator('#csv'),'sample-report.pdf')
 await hit('Home');await p.screenshot({path:'dashboard.png'})
