@@ -1,7 +1,7 @@
 const api=Supabase.createClient(location.origin+'/api','local',{auth:{storageKey:'ultimaspark-session'}})
 const $=id=>document.getElementById(id),app=$('app'),nav=$('nav'),modal=$('modal')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const uuid=()=>crypto.randomUUID(),currencies=['USD','NGN','GBP','EUR'],roles=['viewer','staff','accountant','admin']
+const uuid=()=>crypto.randomUUID(),currencies=['USD','NGN','GBP','EUR']
 const cash=(n,c)=>String(c).replace(/[^A-Z]/g,'')+' '+(Number(n||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 const cents=x=>Math.round((Number(x)||0)*100)
 let me,w,state,biz={},page='home',id='',role,admin,finance,write,editor,delay,serial=Promise.resolve(),notice,loginMode='login',filters={},activeSession
@@ -61,7 +61,7 @@ function auth(mode='login'){
  app.scrollTop=0;loginMode=mode;nav.innerHTML=$('user').innerHTML=''
  const reg=mode==='register',reset=mode==='reset',recover=mode==='recover'
  const label=reg?'Create account':reset?'Send reset link':recover?'Set new password':'Sign in'
- app.innerHTML=`<section class="hero"><div><img src="/spark-192.png" width="65" alt=""><h1>From invoice <br>to paid.</h1><p>Your brand, your customers and your books in one workspace.</p></div><form data-submit="auth"><h2>${label}</h2>${reg?field('Full name','name','','text','required')+field('Phone','phone','','tel'):''}${recover?'':field('Email','email','','email','required autocomplete="email"')}${reset?'':field('Password','password','','password','required minlength="8"')}${reg||recover?field('Confirm password','confirm','','password','required'):''}${reg?'<div class="numberBox"><div class="row"><output id="digits" aria-live="polite"></output><button type="button" data-act="newNumber">New number</button></div><label>Enter the six digits above<input id="numberInput" name="digits" inputmode="numeric" autocomplete="off" required pattern="[0-9]{6}" maxlength="6"></label><p>This opens a personal workspace. Team invitations require a verified email. Keep your password safe. Email recovery is unavailable for unverified accounts.</p></div>':""}<div id="botCheck" style="margin-top:16px"></div>${submit(label)}<div class="tools">${btn(mode==='login'?'Create account':'Back to sign in','authMode',mode==='login'?'register':'login')}${mode==='login'?btn('Forgot password','authMode','reset'):''}</div><p id="authMsg" role="status"></p></form></section>`
+ app.innerHTML=`<section class="hero"><div><img src="/spark-192.png" width="65" alt=""><h1>From invoice <br>to paid.</h1><p>Your brand, your customers and your books in one workspace.</p></div><form data-submit="auth"><h2>${label}</h2>${reg?field('Full name','name','','text','required')+field('Phone','phone','','tel'):''}${recover?'':field('Email','email','','email','required autocomplete="email"')}${reset?'':field('Password','password','','password','required minlength="8"')}${reg||recover?field('Confirm password','confirm','','password','required'):''}${reg?'<div class="numberBox"><div class="row"><output id="digits" aria-live="polite"></output><button type="button" data-act="newNumber">New number</button></div><label>Enter the six digits above<input id="numberInput" name="digits" inputmode="numeric" autocomplete="off" required pattern="[0-9]{6}" maxlength="6"></label><p>This opens a personal workspace. Keep your password safe. Email recovery is unavailable for unverified accounts.</p></div>':""}<div id="botCheck" style="margin-top:16px"></div>${submit(label)}<div class="tools">${btn(mode==='login'?'Create account':'Back to sign in','authMode',mode==='login'?'register':'login')}${mode==='login'?btn('Forgot password','authMode','reset'):''}</div><p id="authMsg" role="status"></p></form></section>`
  if(reg)refreshNumber()
  if(!recover)humanCheck()
 }
@@ -94,8 +94,7 @@ async function boot(){
  const locationData=JSON.parse(sessionStorage.getItem('view:'+w)||'{}')
  if(location.pathname==='/reports'||location.pathname==='/reports.html'||location.search==='?view=reports'){history.replaceState(null,'','/');await go(finance?'reports':'home','',false)}else await go(locationData.page||'home',locationData.id||'',false)
 }
-function invitations(){return me.invites.map(i=>`<div class="card row">Join ${esc(i.name)} as ${esc(i.role)} ${btn('Accept invitation','join',i.id,'primary')}</div>`).join('')}
-function onboarding(){app.scrollTop=0;nav.innerHTML='';app.innerHTML=invitations()+title('Set up your business',(w?btn('Back','endReview'):'')+(me.chief?btn('Platform admin','platform'):''))+settingsForm({email:me.email,zone:'Africa/Lagos',currency:'NGN'},true)}
+function onboarding(){app.scrollTop=0;nav.innerHTML='';app.innerHTML=title('Set up your business',(w?btn('Back','endReview'):'')+(me.chief?btn('Platform admin','platform'):''))+settingsForm({email:me.email,zone:'Africa/Lagos',currency:'NGN'},true)}
 let reviewing=false
 async function refresh(){
  state=await rpc('read',reviewing?{mode:'review'}:{});role=state.role;admin=['admin','owner'].includes(role);finance=admin||['accountant','review'].includes(role);write=!['viewer','review'].includes(role)
@@ -124,7 +123,7 @@ async function go(next,key='',save=true){
  if(next==='reports'&&finance){window.restoringReport=JSON.parse(sessionStorage.getItem('report:'+w)||'null');return reports()}
  if(next==='team'&&admin)return team()
  if(next==='settings'&&role==='owner'){app.innerHTML=title('Business profile')+settingsForm(biz,false);return}
- if(next==='more'){app.innerHTML=title('Workspace')+invitations()+`<p>${esc(me.email)} · ${esc(role)}${me.trusted===false?' · Email unverified':''}</p><div class="more">${btn('Customers','customers')+btn('Products & services','products')+(finance?btn('Reports','reports'):'')+(admin?btn('Team & activity','team'):'')+(role==='owner'?btn('Profile & branding','settings')+btn('Payment accounts','banks'):'')+btn('New business','newOrg')+(me.chief?btn('Platform admin','platform'):'')+btn('Sign out','logout')}</div>`;return}
+ if(next==='more'){app.innerHTML=title('Workspace')+`<p>${esc(me.email)} · ${esc(role)}${me.trusted===false?' · Email unverified':''}</p><div class="more">${btn('Customers','customers')+btn('Products & services','products')+(finance?btn('Reports','reports'):'')+(admin?btn('Workspace activity','team'):'')+(role==='owner'?btn('Profile & branding','settings')+btn('Payment accounts','banks'):'')+btn('New business','newOrg')+(me.chief?btn('Platform admin','platform'):'')+btn('Sign out','logout')}</div>`;return}
  if(next==='invoices')return book()
  if(next==='receipts')return receipts()
  if(next==='banks'&&role==='owner')return banks()
@@ -180,7 +179,7 @@ function dashboard(){
  const rows=invoicesAll.filter(r=>r.data.issued>=start&&(!start||r.data.issued<=date)),payments=state.payments.filter(r=>today(r.stamp)>=start&&(!start||today(r.stamp)<=date))
  const codes=[...new Set([biz.currency,...rows.map(r=>r.data.currency),...payments.map(r=>r.snapshot.currency)])]
  const totals=(c,k)=>k==='received'?payments.filter(r=>r.snapshot.currency===c).reduce((s,r)=>s+r.amount,0):rows.filter(r=>r.data.currency===c&&(k!=='overdue'||overdue(r.data))).reduce((s,r)=>s+r.data[k==='total'?'total':'due'],0)
- app.innerHTML=invitations()+`<div class="row">${badge(biz)}<div class="tools">${write?btn('＋ New invoice','create','','primary'):''}${btn('Refresh','sync')}</div></div><div class="row"><h1>Overview</h1>${select('Period','period',['All time','Today','Last 7 days','This month','This year'],period)}</div>`+(finance?`<div class="metrics">${[['Invoiced','total'],['Received','received'],['Outstanding','due'],['Overdue','overdue']].map(([l,k])=>`<div class="card"><small>${l}</small>${codes.map(c=>`<strong>${cash(totals(c,k),c)}</strong>`).join('')}</div>`).join('')}</div><div class="card"><div class="row"><h2>Invoice collection</h2>${btn('View reports','reports')}</div><div class="metrics">${codes.map(c=>{const amt=totals(c,'total'),pct=amt?Math.round(100*(amt-totals(c,'due'))/amt):0;return `<div class="profile"><div class="ring" style="--p:${pct}%"><b>${pct}%</b></div><div>${c} paid<small>${cash(amt-totals(c,'due'),c)}</small></div></div>`}).join('')}</div><small>Invoices by issue date. Receipts by payment date.</small></div>`:'')+`<div class="grid"><section class="card"><div class="row"><h2>Recent invoices</h2>${btn('See all','invoices')}</div>${invoices().slice(0,5).map(billLine).join('')||empty('Create an invoice or start a draft.')}</section><section class="card"><div class="row"><h2>Recent payments</h2>${btn('Receipts','receipts')}</div>${payments.filter(p=>get(p.invoice)).slice(0,5).map(paymentLine).join('')||empty('Payments will appear here.')}</section></div>`
+ app.innerHTML=`<div class="row">${badge(biz)}<div class="tools">${write?btn('＋ New invoice','create','','primary'):''}${btn('Refresh','sync')}</div></div><div class="row"><h1>Overview</h1>${select('Period','period',['All time','Today','Last 7 days','This month','This year'],period)}</div>`+(finance?`<div class="metrics">${[['Invoiced','total'],['Received','received'],['Outstanding','due'],['Overdue','overdue']].map(([l,k])=>`<div class="card"><small>${l}</small>${codes.map(c=>`<strong>${cash(totals(c,k),c)}</strong>`).join('')}</div>`).join('')}</div><div class="card"><div class="row"><h2>Invoice collection</h2>${btn('View reports','reports')}</div><div class="metrics">${codes.map(c=>{const amt=totals(c,'total'),pct=amt?Math.round(100*(amt-totals(c,'due'))/amt):0;return `<div class="profile"><div class="ring" style="--p:${pct}%"><b>${pct}%</b></div><div>${c} paid<small>${cash(amt-totals(c,'due'),c)}</small></div></div>`}).join('')}</div><small>Invoices by issue date. Receipts by payment date.</small></div>`:'')+`<div class="grid"><section class="card"><div class="row"><h2>Recent invoices</h2>${btn('See all','invoices')}</div>${invoices().slice(0,5).map(billLine).join('')||empty('Create an invoice or start a draft.')}</section><section class="card"><div class="row"><h2>Recent payments</h2>${btn('Receipts','receipts')}</div>${payments.filter(p=>get(p.invoice)).slice(0,5).map(paymentLine).join('')||empty('Payments will appear here.')}</section></div>`
 }
 function searchBox(){return '<input id="search" type="search" placeholder="Search by name or number" aria-label="Search">'}
 function book(){
@@ -207,7 +206,7 @@ function bank(key){
 }
 function team(){
  
- app.innerHTML=title('Team & activity',me.trusted===false?empty('Team invitations require a verified email.'):btn('Invite member','invite','','primary'))+`<div class="card">${state.team.map(m=>line(m.email,m.role,m.role==='owner'||role!=='owner'&&m.role==='admin'?'':btn('Change role','role',m.id)+btn('Remove','remove',m.id,'danger'))).join('')}${(state.pending||[]).map(i=>line(i.email,'Invited · '+i.level,btn('Email draft','inviteDraft',i.email)+btn('Revoke','revoke',i.email))).join('')}</div><section class="card"><h2>Activity</h2>${(state.events||[]).map(e=>line(e.action+' · '+(e.note||''),e.email+' · '+new Date(e.stamp).toLocaleString(),'' )).join('')}</section>`
+ app.innerHTML=title('Workspace activity')+empty('Only you and the platform superadmin can view this workspace.')+`<section class="card"><h2>Activity</h2>${(state.events||[]).map(e=>line(e.action+' · '+(e.note||''),e.email+' · '+new Date(e.stamp).toLocaleString(),'' )).join('')}</section>`
 }
 let directoryPage=0,directoryQuery='',userRows=[]
 async function control(command,extra={}){
@@ -235,7 +234,7 @@ const accountLabels={verify:'Verify manually',reset:'Reset password',suspend:'Su
 function accountDialog(action,key){
  const u=userRows.find(row=>row.id===key)
  if(!me.chief||!u||u.protected)throw Error('Account protected')
- const text={verify:'Confirm that you independently verified ownership of this address. This enables team invitations.',reset:'Use a unique password. Share it privately with the account owner. It will not be emailed.',suspend:'Block this user across all their businesses. Other members retain access.',restore:'Allow this account to sign in again.',delete:'Permanently remove sign-in access. Business records and audit history remain. Arrange another administrator first if this is the only owner.'}
+ const text={verify:'Confirm that you independently verified ownership of this address. Verification does not grant access to other workspaces.',reset:'Use a unique password. Share it privately with the account owner. It will not be emailed.',suspend:'Block this user across all their businesses. Other members retain access.',restore:'Allow this account to sign in again.',delete:'Permanently remove sign-in access. Business records and audit history remain. Arrange another administrator first if this is the only owner.'}
  let body='<p><strong>'+esc(u.email)+'</strong></p>'+empty(text[action])
  if(action==='reset')body+=field('New password','password','','password','minlength=12 maxlength=72 required autocomplete="new-password"')+field('Repeat new password','repeat','','password','required autocomplete="new-password"')
  if(action==='delete')body+=field('Type the email above to confirm','confirm','','email','required autocomplete="off"')
@@ -461,7 +460,6 @@ async function run(a,k,button){
  if(a==='sync'){await refresh();return go(page,id)}
  if(a==='create')return go('edit')
  if(a==='newOrg'){await flush();editor=null;return onboarding()}
- if(a==='join'){await rpc('accept',{},k);sessionStorage.setItem('business',k);return location.reload()}
  if(a==='review'){const previous=w;try{await flush();reviewing=true;w=k;await refresh();await go('home','',false);$('user').innerHTML=btn('End review','endReview')}catch(e){reviewing=false;w=previous;throw e}return}
  if(a==='endReview'){if(reviewing&&!me.workspaces.some(m=>m.active)){reviewing=false;w=null;state=null;biz={};$('user').innerHTML=btn('Sign out','logout');return go('platform','',false)}return location.reload()}
  if(['activate','suspend'].includes(a)){if(confirm(a+' this business?')){await rpc('suspend',{active:a==='activate'},k);await platform()}return}
@@ -486,11 +484,6 @@ async function run(a,k,button){
  if(!confirm('Permanently delete '+(r.data.number||r.data.name)+'? Payment audit records will remain.'))return
  await rpc('delete',{id:k,kind:r.kind,version:r.version})
  await refresh();return go(r.kind==='invoice'?'invoices':page)
- }else if(a==='inviteDraft'){const a=document.createElement('a');a.href='mailto:'+encodeURIComponent(k)+'?subject='+encodeURIComponent('Invitation to '+biz.name)+'&body='+encodeURIComponent('You have been invited to join '+biz.name+' on Ultimaspark. Sign in with this address at '+location.origin+' and accept the invitation within seven days.');a.click();return}else if(a==='invite'||a==='role'){
- return popup(a==='invite'?'Invite a member':'Change role',`<div class="fields">${a==='invite'?field('Their email','email','','email','required','wide'):''}${select('Role','role',role==='owner'?roles:roles.slice(0,3),state.team.find(m=>m.id===k)?.role,'wide')}</div>`+empty('Invitees can accept after signing in with their verified address.'),a,k)
- }else if(a==='revoke'||a==='remove'){
- if(!confirm('Revoke this access?'))return
- await rpc(a,a==='remove'?{id:k}:{email:k})
  }else if(a==='job')return popup('Job status',select('Status','job',['Not started','In progress','On hold','Completed'],r.data.job),'job',k)
  else if(a==='cancel')return popup('Cancel invoice',area('Reason for cancellation','reason')+empty('Payment history is retained.'),'cancel',k,'Confirm cancellation')
  else if(a==='receipt'){
@@ -524,7 +517,7 @@ async function submitForm(form){
  const kind=r?.kind||k
  if(kind==='product')d.price=cents(d.price)
  await rpc('save',{data:d,id:r?.id||uuid(),version:r?.version||0,kind})
- }else if(a==='role'||a==='invite')await rpc(a,{...d,id:k||null})
+ }
  else if(['pay','job','cancel'].includes(a)){
  const data={...d,id:k,kind:'invoice',version:r.version}
  if(a==='pay'){data.payment=uuid();data.amount=cents(d.amount)}

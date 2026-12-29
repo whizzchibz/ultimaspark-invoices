@@ -70,7 +70,7 @@ await save(f.locator('#csv'),'sample-report.pdf')
 await hit('Home');await p.screenshot({path:'dashboard.png'})
 for(const width of [320,390]){
  await p.setViewportSize({width,height:720})
- for(const item of ['Home','Invoices','Receipts','Customers','Products & services','Reports','Team & activity','Profile & branding','Payment accounts']){
+ for(const item of ['Home','Invoices','Receipts','Customers','Products & services','Reports','Workspace activity','Profile & branding','Payment accounts']){
   if(!['Home','Invoices','Receipts','Reports'].includes(item))await hit('More')
   await hit(item)
   if(item==='Reports')await p.frameLocator('iframe').locator('#csv').waitFor()

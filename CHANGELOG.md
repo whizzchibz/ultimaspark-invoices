@@ -15,3 +15,6 @@ Searchable superadmin directory, manual verification, password resets, suspensio
 
 ## 1.2.0
 Share invoice and receipt PDFs from lists, detail views, customer history and reports. Supported devices pass the PDF and message directly to the system share menu. Other browsers retain addressed email drafts with embedded attachments.
+
+## 1.2.1
+Restrict each workspace and its logo storage to its owner, retain audited superadmin review and disable invitations. Apply isolation.sql after accounts.sql. Add two-way authorization and RLS regression tests.
