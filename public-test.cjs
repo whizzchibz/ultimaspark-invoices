@@ -4,7 +4,7 @@ const b=await chromium.launch({channel:'chrome'})
 try{for(const width of [360,1440]){
 const p=await b.newPage({viewport:{width,height:810},isMobile:width===360})
 p.setDefaultTimeout(5500);p.on('pageerror',e=>console.log(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,165))})
-const url='https://ultimaspark-invoices.pages.dev/'
+const url='https://ultinvoice.pages.dev/'
 await p.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort())
 const result=await p.goto(url)
 console.log(result.status(),result.headers()['x-robots-tag'],await p.title())
