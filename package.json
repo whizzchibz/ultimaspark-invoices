@@ -1,0 +1,20 @@
+{
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@supabase/supabase-js": "^2.121.0",
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  },
+  "name": "ultimaspark-invoices",
+  "version": "1.0.0-rc.2",
+  "private": true,
+  "scripts": {
+    "test": "node gateway-test.mjs && node verify.cjs",
+    "test:db": "node test.mjs",
+    "test:hosted": "node public-test.cjs",
+    "build": "esbuild @supabase/supabase-js --bundle --minify --global-name=Supabase --outfile=public/supabase.js",
+    "pretest": "node scan.cjs && npm run build"
+  }
+}
