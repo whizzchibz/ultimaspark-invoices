@@ -42,6 +42,9 @@ global.fetch=async(url,o)=>{
   if(count===-2)return new Response('invalid')
   return new Response('A'.repeat(35)+':1\r\n'+digest.slice(5)+':'+count)
  }
+ assert.equal(url.pathname,'/functions/v1/account-admin')
+ assert.equal(o.method,'POST')
+ assert.equal(JSON.parse(o.body).action,forwarded===0?'register':'change')
  forwarded++
  assert.equal(JSON.parse(o.body).password,password)
  return Response.json({})
@@ -55,3 +58,7 @@ for(const [method,path] of [['POST','signup'],['PUT','user']]){
 }
 assert.equal(forwarded,2)
 console.log('PASS leaked password, padding, outages and safe forwarding')
+
+const verify=number=>onRequest({request:new Request('https://example.org/api/verify-number',{method:'POST',body:JSON.stringify(number)}),env:{NUMBER_SECRET:secret}})
+assert.equal((await verify(number)).status,204)
+assert.equal((await verify({...number,expires:0})).status,400)

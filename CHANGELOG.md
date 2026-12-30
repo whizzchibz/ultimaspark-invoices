@@ -21,3 +21,6 @@ Restrict each workspace and its logo storage to its owner, retain audited supera
 
 ## 1.2.2
 Move privileged RPC implementations into invoice_internal and check new passwords against Pwned Passwords.
+
+## 1.2.3
+Require single-use password approvals in the Auth transaction for registration, updates and admin resets.
