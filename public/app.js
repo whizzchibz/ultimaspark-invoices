@@ -572,6 +572,8 @@ async function exportDoc(key,share){
 }
 function reports(){
  app.innerHTML=title('Reports')+'<iframe title="Reports" src="/reports"></iframe>'
+ const frame=app.querySelector("iframe")
+ frame.addEventListener("load",()=>{if(frame.contentDocument)bindMobilePull(frame.contentDocument)})
 }
 window.reportAdmin=()=>admin;window.reportBrand=()=>({name:biz.name,logo:logos.get(biz.logo),workspace:w});window.reportSource=async path=>{
  if(!finance)throw Error('Access denied')
@@ -766,3 +768,80 @@ function shareText(){
  form.message.value=convert&&!rate?'':'Dear '+d.customer+',\n\n'+(p?'Thank you for your payment of '+val(p.amount)+'. Your receipt is attached. The balance after payment was '+val(p.balance)+'.':d.cancelled?'Please disregard the cancelled invoice '+d.number+'.':'Please find attached your invoice '+d.number+' for '+val(d.total)+'. The balance is '+val(d.due)+'.')+(convert?'\n\nExchange rate · 1 '+d.currency+' = '+rate+' '+unit+'. The original billing currency remains '+d.currency+'.':'')+'\n\nKind regards,\n'+d.brand.name
 }
 
+
+// Mobile layouts scroll inside #app. Reports has its own scroll document.
+const pullIndicator=document.createElement('div')
+pullIndicator.id='pullRefresh'
+pullIndicator.setAttribute('role','status')
+pullIndicator.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg><span></span>'
+document.body.append(pullIndicator)
+let refreshing=false
+const editedForms=new WeakSet()
+document.addEventListener('input',e=>{if(e.target.form)editedForms.add(e.target.form)})
+async function reloadMobile(){
+ if(refreshing||modal.open||document.querySelector('form[inert]'))return
+ const form=app.querySelector('form')
+ if(form&&form.id!=='bill'&&editedForms.has(form)&&!confirm('Reload this page and discard unsaved changes?'))return
+ refreshing=true
+ pullIndicator.className='visible busy'
+ pullIndicator.lastElementChild.textContent='Refreshing…'
+ const current=editor
+ try{
+  await flush()
+  if(current?.dirty||editor!==current)throw Error('Finish saving the invoice before refreshing.')
+  if(reviewing){
+   await refresh()
+   await go(page,id,false)
+   paint()
+  }else if(form?.dataset.submit==='auth'&&loginMode!=='login'){
+   auth(loginMode)
+  }else if(form?.dataset.submit==='createOrg'&&w){
+   onboarding()
+  }else{
+   location.reload()
+   return
+  }
+ }catch(error){fail(error)}
+ refreshing=false
+ pullIndicator.className=''
+}
+function bindMobilePull(root){
+ const inner=root!==document
+ const top=()=>app.scrollTop<=0&&(!inner||root.scrollingElement.scrollTop<=0)
+ let start,ready=false
+ function reset(){
+  start=null
+  ready=false
+  if(!refreshing)pullIndicator.className=''
+ }
+ root.addEventListener('touchstart',e=>{
+  reset()
+  if(refreshing||!matchMedia('(max-width:760px)').matches||e.touches.length!==1||!top()||modal.open)return
+  if(e.target.closest('input,textarea,select:not(#workspace),[contenteditable],dialog,#nav')||root.getSelection()?.toString())return
+  for(let n=e.target;n&&n!==root.body;n=n.parentElement)if(n.scrollTop>0)return
+  const t=e.touches[0]
+  start={x:t.clientX,y:t.clientY}
+ },{passive:true})
+ root.addEventListener('touchmove',e=>{
+  if(!start)return
+  if(e.touches.length!==1||!top()||modal.open)return reset()
+  const t=e.touches[0],dy=t.clientY-start.y,dx=Math.abs(t.clientX-start.x)
+  if(dy<0||dx>Math.max(9,dy*.75))return reset()
+  if(e.cancelable&&dy>0)e.preventDefault()
+  ready=dy>=84
+  if(dy<10){pullIndicator.className='';return}
+  pullIndicator.style.top=(app.getBoundingClientRect().top+Math.min(26,dy*.28))+'px'
+  pullIndicator.firstElementChild.style.transform='rotate('+Math.min(310,dy*3)+'deg)'
+  if(!pullIndicator.className||ready!==pullIndicator.classList.contains('ready')){
+   pullIndicator.className=ready?'visible ready':'visible'
+   pullIndicator.lastElementChild.textContent=ready?'Release to refresh':'Pull to refresh'
+  }
+ },{passive:false})
+ root.addEventListener('touchcancel',reset,{passive:true})
+ root.addEventListener('touchend',e=>{
+  const release=start&&ready&&!e.touches.length&&top()&&!modal.open
+  reset()
+  if(release){if(e.cancelable)e.preventDefault();void reloadMobile()}
+ },{passive:false})
+}
+bindMobilePull(document)

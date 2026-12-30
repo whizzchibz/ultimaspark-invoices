@@ -82,6 +82,48 @@ for(const width of [320,390]){
   if(fit[0]>fit[1]+1||fit[2]>fit[3]+1||fit[4]>fit[5]+1)throw Error(item+' overflow '+fit)
  }
 }
+
+// Exercise real Chromium touch gestures in the app scroller and reports frame.
+const touch=await p.context().newCDPSession(p)
+await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+const swipe=async(x,y,dx,dy,cancel=false)=>{
+ const send=(type,touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints})
+ await send('touchStart',[{x,y}])
+ for(let n=1;n<=7;n++)await send('touchMove',[{x:x+dx*n/7,y:y+dy*n/7}])
+ const armed=await p.locator('#pullRefresh.ready').count()
+ await send(cancel?'touchCancel':'touchEnd',[])
+ return armed
+}
+const reloadByPull=async(x,y)=>{
+ const loaded=p.waitForEvent('load')
+ assert.equal(await swipe(x,y,0,140),1)
+ await loaded
+ await p.locator('#nav button').first().waitFor()
+}
+await hit('Invoices')
+assert.equal(await swipe(23,28,0,40),0)
+assert.equal(await swipe(23,28,120,5),0)
+assert.equal(await swipe(23,28,0,105,true),1)
+assert.equal(await p.locator('#pullRefresh.visible').count(),0)
+await reloadByPull(23,92)
+await p.locator('#nav [data-act=invoices][aria-pressed=true]').waitFor()
+await hit('Create')
+await set('customer','Mobile pull draft')
+await p.locator('#app').evaluate(el=>el.scrollTop=180)
+assert.ok(await p.locator('#app').evaluate(el=>el.scrollTop>0))
+assert.equal(await swipe(23,28,0,115),0)
+await p.locator('#app').evaluate(el=>el.scrollTop=0)
+await reloadByPull(23,28)
+await p.locator('#bill').waitFor()
+assert.equal(await p.locator('#bill [name=customer]').inputValue(),'Mobile pull draft')
+await hit('Reports')
+await f.locator('#payments').click()
+await f.locator('#payments[aria-pressed=true]').waitFor()
+const reportTop=await p.locator('iframe').boundingBox()
+await reloadByPull(reportTop.x+18,reportTop.y+18)
+await f.locator('#payments[aria-pressed=true]').waitFor()
+console.log('PASS touch reload, threshold, direction, cancellation, scroll position, draft and report restoration')
+
 console.log('PASS phone flow, payment, PDFs, report')
 }catch(e){console.log(e.message.slice(0,800),(await p.locator('body').innerText()).slice(-420));process.exitCode=1}
 finally{await b.close()}

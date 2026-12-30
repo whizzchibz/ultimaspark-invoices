@@ -85,3 +85,12 @@ form[data-submit=mail] button[type=submit]{width:100%}
 .invFoot>div:first-child{width:64%;border-top:3px solid var(--brand);padding:2cqw 0 0 7cqw;margin-left:-7cqw}.invFoot>div:last-child{width:31%;text-align:center}.invFoot strong{display:block;border-top:1px solid #82858e;padding-top:1cqw;margin-top:1cqw}
 
 .invHead .profile>div,.invPair>*{min-width:0}.invHead .profile>img,.invHead .initial{flex-shrink:0}.invPair b{font-variant-numeric:tabular-nums}.invoicePage .invTitle{white-space:nowrap}.invoicePage .invTitle.long{font-size:5cqw}
+
+#pullRefresh{display:none;pointer-events:none}
+@media screen and (max-width:760px){
+ #pullRefresh.visible{display:flex;align-items:center;gap:8px;position:fixed;left:50%;transform:translateX(-50%);z-index:8;white-space:nowrap;padding:9px 15px;border-radius:24px;background:white;color:#075c4b;font-size:13px;font-weight:600;box-shadow:0 3px 18px #062f252b;border:1px solid #cce4dc}
+ #pullRefresh.ready,#pullRefresh.busy{background:#075c4b;color:white;border-color:#075c4b}
+ #pullRefresh.busy svg{animation:pullSpin .85s linear infinite}
+}
+@keyframes pullSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#pullRefresh.busy svg{animation:none}}

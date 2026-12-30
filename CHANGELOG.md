@@ -30,3 +30,6 @@ Use named Supabase API keys and preserve caller authorization separately. Add a 
 
 ## 1.2.5
 Match invoice previews and A4 exports to the new branded layout with alternating item rows, contrasting totals, separate currency instructions and a signature footer. Preserve receipt styling.
+
+## 1.2.6
+Add mobile pull-to-refresh in the app and embedded reports. Save pending invoice edits before reloading and preserve the current page.
