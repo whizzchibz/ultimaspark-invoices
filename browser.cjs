@@ -23,6 +23,10 @@ if(await p.locator('form[data-submit=createOrg]').count()){
  await p.locator('[name=image]').setInputFiles('public/spark-192.png');await hit('Create workspace')
 }
 await hit('Create');await set('customer','Example buyer');await set('email','buyer@example.org');await set('item','Design');await set('price','1200')
+await p.locator('.invoicePage .invTitle').first().waitFor()
+assert.equal(await p.locator('.invoicePage .invTitle').first().innerText().then(s=>s.toUpperCase()),'INVOICE')
+assert.ok(await p.locator('.invoicePage .invTable').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+assert.ok(await p.locator('.invoicePage').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--brand').trim().startsWith('#')))
 await hit('Save invoice')
 await hit('Record payment')
 await p.locator('#modal [name=amount]').fill('200')

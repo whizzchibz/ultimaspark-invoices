@@ -27,3 +27,6 @@ Require single-use password approvals in the Auth transaction for registration, 
 
 ## 1.2.4
 Use named Supabase API keys and preserve caller authorization separately. Add a status-only Pages readiness check.
+
+## 1.2.5
+Match invoice previews and A4 exports to the new branded layout with alternating item rows, contrasting totals, separate currency instructions and a signature footer. Preserve receipt styling.

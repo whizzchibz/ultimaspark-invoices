@@ -63,3 +63,25 @@
 form[data-submit=mail] textarea{min-height:150px}
 form[data-submit=mail] button[type=submit]{width:100%}
 .list button[data-act=share]{background:#e4f5ec;border-color:#c2e4d5;color:#075546}
+
+/* A4 invoice proof */
+.paper.invoicePage{container-type:inline-size;display:block;background:#fff;color:#20232b;border:1px solid #d7dae0;border-radius:3px;padding:0;font-family:Arial,sans-serif;line-height:1.42;box-shadow:0 6px 22px #1424370b}
+.invoicePage>*{font-size:clamp(10px,2.05cqw,16px);margin:0 7%}
+.invHead,.invMeta,.invBottom,.invFoot,.invPair{display:flex;justify-content:space-between;gap:4%;white-space:pre-line}
+.invoicePage .invHead{padding:5% 0 3%;align-items:center}.invHead>div:last-child{text-align:right;font-size:.84em}
+.invHead .profile{min-width:0;gap:2cqw}.invHead .profile h2{font-size:1.45em;line-height:1.12;color:#1b1e25;margin:0}.invHead .profile small{font-size:.91em;color:#484b54}
+.invHead .profile img,.invHead .initial{width:10cqw;height:10cqw;object-fit:contain;border-radius:0}.invHead .initial{background:var(--brand);color:var(--onBrand);font-size:2em;display:grid;place-items:center}
+.invoicePage .invTitle{margin:0;font-size:6.8cqw;font-weight:400;line-height:1.1;letter-spacing:-.045em;text-transform:uppercase;display:flex;align-items:center;gap:2.4cqw}
+.invTitle:before,.invTitle:after{content:"";height:4.8cqw;background:var(--brand);flex:1}.invTitle:after{flex:0 0 10%}
+.invMeta{padding:4% 0 5%;align-items:center}.invMeta>div:first-child,.invBottom>div:first-child{width:49%}.invMeta>div:last-child,.invBottom>div:last-child{width:47%}.invMeta strong,.invMeta b,.invInfo strong{display:block}.invMeta b{font-size:1.22em}.invPair{padding:.5cqw 0}.invPair>*:last-child{text-align:right}
+.invoicePage .invTable{border:1px solid #c4c8d1;min-height:38cqw}
+.invTable table{font:inherit;font-size:.92em;table-layout:fixed;width:100%;border-collapse:collapse;text-align:left}
+.invTable :is(td,th){font:inherit;text-align:right;padding:2cqw 1cqw;white-space:normal;color:inherit;border:none;overflow-wrap:anywhere}
+.invTable th{background:#30333b;color:white;font-weight:bold}.invTable tr:nth-child(even){background:#f2f3f5}
+.invTable :is(td,th):first-child{width:7%;text-align:center}.invTable :is(td,th):nth-child(2){width:36%;text-align:left}.invTable :is(td,th):nth-child(4){width:10%}.invTable td:last-child{font-weight:bold}
+.invBottom{margin-top:3.4%;font-size:clamp(10px,1.94cqw,15px)}
+.invInfo{padding-top:2.6cqw;font-size:.95em}.invBottom .invPair:last-child{background:var(--brand);color:var(--onBrand);margin:1.3cqw -7cqw 0 -1.6cqw;padding:1.6cqw 7cqw 1.6cqw 1.6cqw;font-weight:bold;font-size:1.13em}
+.invoicePage .invFoot{margin:6% 0 4%;padding:0 7%;font-size:clamp(9px,1.69cqw,13px);align-items:flex-end}
+.invFoot>div:first-child{width:64%;border-top:3px solid var(--brand);padding:2cqw 0 0 7cqw;margin-left:-7cqw}.invFoot>div:last-child{width:31%;text-align:center}.invFoot strong{display:block;border-top:1px solid #82858e;padding-top:1cqw;margin-top:1cqw}
+
+.invHead .profile>div,.invPair>*{min-width:0}.invHead .profile>img,.invHead .initial{flex-shrink:0}.invPair b{font-variant-numeric:tabular-nums}.invoicePage .invTitle{white-space:nowrap}.invoicePage .invTitle.long{font-size:5cqw}

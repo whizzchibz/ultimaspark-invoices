@@ -306,7 +306,153 @@ function amounts(d,p){
 }
 function docName(d,p){return p?'Receipt':d.state==='cancelled'?'Cancelled invoice':'Invoice'}
 function businessInfo(b){return [b.address,b.phone,b.website,b.reg&&'Reg. '+b.reg,b.taxid&&'Tax ID '+b.taxid].filter(Boolean).join(' · ')}
+function invoiceColor(b){return /^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#006c55'}
+function inkOn(hex){
+ const [r,g,b]=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+ return r*.2126+g*.7152+b*.0722>.179?'#101114':'#ffffff'
+}
+function invoiceFooter(b){
+ return /^thank you for your business[.!]?$/i.test((b.footer||'').trim())?'':b.footer
+}
+function billingSections(d){
+ const list=[['Notes',d.notes],['Terms & conditions',d.brand.terms]]
+ if(d.cancelled||d.state==='cancelled')list.push(['Cancellation reason',d.reason])
+ else if(d.due)for(const a of bankText(d)){
+  const [label,...rest]=a.split('\n')
+  list.push([label.replace('NGN payment','Naira Payment').replace('USD payment','USD Payment'),rest.join('\n')])
+ }
+ return list.filter(x=>x[1])
+}
+function invoicePreview(d){
+ const b=d.brand,a=invoiceColor(b),money=v=>esc(cash(v,d.currency)),meta=[['Invoice #',d.number||'Draft'],['Issued',d.issued],['Due',d.dueDate]].filter(x=>x[1])
+ return `<article class="paper invoicePage" style="--brand:${a};--onBrand:${inkOn(a)}">
+ <div class="invHead">${badge(b)}<div>${esc([b.reg&&'Reg. '+b.reg,b.taxid&&'Tax ID '+b.taxid].filter(Boolean).join('\n'))}</div></div>
+ <div class="invTitle${d.state==='cancelled'?' long':''}">${esc(docName(d))}</div>
+ <div class="invMeta"><div><strong>Invoice to</strong><b>${esc(d.customer||'Customer')}</b>${esc([d.email,d.phone,d.address].filter(Boolean).join('\n'))}</div>
+ <div>${meta.map(([k,v])=>`<div class="invPair"><strong>${k}</strong><span>${esc(v)}</span></div>`).join('')}</div></div>
+ <div class="invTable"><table><thead><tr><th>#</th><th>Item description</th><th>Price</th><th>Qty.</th><th>Total</th></tr></thead>
+ <tbody>${d.items.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.name)}</td><td>${money(i.price)}</td><td>${esc(i.qty)}</td><td>${money(Math.round(i.price*i.qty))}</td></tr>`).join('')}</tbody></table></div>
+ <div class="invBottom"><div><strong>Thank you for your business.</strong>${billingSections(d).map(([k,v])=>`<div class="invInfo"><strong>${esc(k)}</strong>${esc(v)}</div>`).join('')}</div>
+ <div>${amounts(d).map(([k,v])=>`<div class="invPair"><span>${esc(k)}</span><b>${money(v)}</b></div>`).join('')}</div></div>
+ <div class="invFoot"><div>${esc([b.phone,b.website,b.address].filter(Boolean).join('  •  ')||b.email)}<br>${esc(invoiceFooter(b))}</div><div>${esc(b.signature)}<strong>Authorised signature</strong></div></div></article>`
+}
+function drawInvoice(c,doc,cv,d,img,text){
+ const b=d.brand,a=invoiceColor(b),ink='#20232b',muted='#484d59',white='#fff',on=inkOn(a),money=v=>cash(v,d.currency)
+ const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+ const lines=(value,width,size=16)=>{
+  if(!value)return []
+  c.font=size+'px Arial'
+  const out=[]
+  for(const part of String(value).split('\n')){
+   let row=''
+   for(const word of part.split(/\s+/)){
+    if(row&&c.measureText(row+' '+word).width>width){out.push(row);row=''}
+    if(row)row+=' '
+    for(const ch of word){
+     if(row&&c.measureText(row+ch).width>width){out.push(row);row=''}
+     row+=ch
+    }
+   }
+   out.push(row)
+  }
+  return out
+ }
+ let page=0,y=0
+ const contacts=[b.phone,b.website,b.address].filter(Boolean).join('   •   ')
+ function start(){
+  page++;rect(0,0,840,1188,white)
+  if(img){const k=Math.min(111/img.width,70/img.height);c.drawImage(img,62,65-img.height*k/2,img.width*k,img.height*k)}
+  else{rect(62,34,61,61,a);text(b.name.slice(0,1).toUpperCase(),92,77,35,on,53,'center',true)}
+  const left=img?187:139
+  text(b.name,left,61,28,ink,(b.reg||b.taxid?520:778)-left,'left',true)
+  text(b.email,left,85,15,muted,520-left)
+  text(b.reg?'Reg. '+b.reg:'',778,56,14,muted,240,'right')
+  text(b.taxid?'Tax ID '+b.taxid:'',778,79,14,muted,240,'right')
+  const title=docName(d).toUpperCase(),width=title==='INVOICE'?220:468
+  rect(0,130,715-width,43,a);rect(754,130,86,43,a)
+  text(title,735-width/2,173,59,ink,width,'center')
+  y=220
+  if(page>1){text(d.number+'   /   Continued',62,y,17,muted);y+=27}
+ }
+ function finish(){
+  rect(0,1098,522,4,a);rect(798,1098,42,4,a)
+  rect(557,1099,206,1,'#767b83')
+  text(b.signature||'',660,1084,17,ink,217,'center',true)
+  text('Authorised signature',660,1123,14,ink,215,'center',true)
+  text(contacts||b.email,62,1126,14,ink,465,'left',true)
+  text(invoiceFooter(b),62,1154,14,muted,603)
+  text('Page '+page,778,1154,13,muted,98,'right')
+  if(page>1)doc.addPage()
+  doc.addImage(cv.toDataURL('image/jpeg',.96),'JPEG',0,0,595.28,841.89)
+ }
+ function next(){finish();start()}
+ start()
+ text('Invoice to',62,y,19,ink,355,'left',true)
+ let pos=y
+ for(const [key,value] of [['Invoice #',d.number],['Issued',d.issued],['Due',d.dueDate]]){
+  if(!value)continue
+  text(key,506,pos,16,ink,94,'left',true);text(value,778,pos,16,ink,174,'right');pos+=25
+ }
+ y+=30
+ for(const l of lines(d.customer,398,22)){if(y>1040)next();text(l,62,y,22,ink,398,'left',true);y+=26}
+ for(const l of lines([d.email,d.phone,d.address].filter(Boolean).join('\n'),404)){if(y>1040)next();text(l,62,y,16,muted,404);y+=21}
+ y=Math.max(y,pos)+24
+ function head(){
+  rect(62,y,716,45,'#30333b')
+  for(const [name,x,align] of [['#',87,'center'],['Item description',116,'left'],['Price',549,'right'],['Qty.',596,'center'],['Total',763,'right']])text(name,x,y+29,16,white,246,align,true)
+  y+=45
+ }
+ if(y>949)next()
+ head()
+ let top=y
+ function closeTable(){
+  for(const x of [62,777])rect(x,top,1,y-top,'#bec3cc')
+  rect(62,y,716,1,'#bec3cc')
+ }
+ d.items.forEach((i,index)=>{
+  const desc=lines(i.name||' ',282,17)
+  let first=true
+  while(desc.length){
+   const compact=d.items.length>5
+   const rowH=compact?51:62
+   const reserve=index===d.items.length-1&&desc.length<=3?amounts(d).length*30+76:0
+   if(y+Math.max(rowH,Math.min(desc.length,3)*22+28)+reserve>1045){closeTable();next();head();top=y}
+   const chunk=desc.splice(0,Math.max(1,Math.floor((1045-y-28)/22))),height=Math.max(rowH,chunk.length*22+28),baseline=y+(compact?31:37)
+   rect(62,y,716,height,index%2?'#f2f3f5':white)
+   if(first){
+    text(index+1,87,baseline,15,muted,39,'center')
+    text(money(i.price),549,baseline,16,ink,141,'right')
+    text(i.qty,596,baseline,16,ink,58,'center')
+    text(money(Math.round(i.qty*i.price)),763,baseline,16,ink,131,'right',true)
+   }
+   chunk.forEach((l,n)=>text(l,116,baseline+n*22,17,ink,282))
+   first=false;y+=height
+  }
+ })
+ const sums=amounts(d),blocks=billingSections(d).map(([k,v])=>[k,lines(v,387,15)])
+ const need=Math.max(sums.length*30+40,blocks.reduce((h,[k,l])=>h+46+20*l.length,42))
+ if(y<724)y=Math.max(y,Math.min(724,1020-need))
+ closeTable();y+=35
+ if(y+sums.length*30+35>1047)next()
+ pos=y
+ sums.forEach(([k,v],i)=>{
+  const last=i===sums.length-1
+  if(last){pos+=12;rect(476,pos-32,364,52,a)}
+  text(k,490,pos,last?19:16,last?on:ink,125,'left',last||k==='Invoice total')
+  text(money(v),778,pos,last?19:16,last?on:ink,158,'right',true)
+  pos+=30
+ })
+ text('Thank you for your business.',62,y,17,ink,385,'left',true);y+=42
+ for(const [k,rows] of blocks){
+  if(y+Math.min(20*rows.length+25,170)>1050)next()
+  text(k,62,y,16,ink,390,'left',true);y+=23
+  for(const row of rows){if(y>1048)next();text(row,62,y,15,muted,390);y+=20}
+  y+=23
+ }
+ finish()
+}
 function paper(d,p){
+ if(!p)return invoicePreview(d)
  const b=d.brand
  return `<article class="paper" style="border-top:6px solid ${/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#006c55'}">${badge(b)}<small>${esc(businessInfo(b))}</small><br><h2>${docName(d,p)} · ${esc(p?.receipt||d.number)}</h2><p>${esc(p?today(p.stamp)+' · '+p.method+' · '+d.number:d.issued+(d.dueDate?' · Due '+d.dueDate:''))}</p><small>BILL TO</small><b>${esc(d.customer||'Customer')}</b><p>${esc([d.email,d.address].filter(Boolean).join('\n'))}</p>
  ${d.items.map(i=>line(i.name,i.qty+' × '+cash(i.price,d.currency),esc(cash(Math.round(i.qty*i.price),d.currency)))).join('')}
@@ -328,6 +474,10 @@ async function documentFile(d,p){
  if(b.logo){img=new Image();img.src=await logo(b.logo);await img.decode()}
  function text(t,x,v,size=18,color='#102e32',width=720,align='left',bold=false){
  c.font=(bold?'bold ':'')+size+'px Arial';c.textAlign=align;c.fillStyle=color;c.fillText(t??'',x,v,width)
+ }
+ if(!p){
+  drawInvoice(c,doc,cv,d,img,text)
+  return new File([doc.output("arraybuffer")],d.number.replace(/[^\w.-]/g,"_")+".pdf",{type:"application/pdf"})
  }
  function open(){
  num++;c.fillStyle='#fff';c.fillRect(0,0,840,1188);c.fillStyle=accent;c.fillRect(0,0,840,13)
