@@ -35,9 +35,11 @@ let count=4,forwarded=0
 global.fetch=async(url,o)=>{
  if(typeof url==='string'){
   assert.equal(url,'https://api.pwnedpasswords.com/range/'+digest.slice(0,5))
+  assert.equal(o.redirect,'manual')
   assert.equal(o.headers['Add-Padding'],'true')
   assert.equal(o.headers.authorization,undefined)
   assert.equal(o.body,undefined)
+  if(count===-3)return Response.redirect('https://example.invalid/')
   if(count===-1)throw Error()
   if(count===-2)return new Response('invalid')
   return new Response('A'.repeat(35)+':1\r\n'+digest.slice(5)+':'+count)
@@ -50,7 +52,7 @@ global.fetch=async(url,o)=>{
  return Response.json({})
 }
 for(const [method,path] of [['POST','signup'],['PUT','user']]){
- for(const [n,status] of [[4,422],[-1,503],[-2,503],[0,200]]){
+ for(const [n,status] of [[4,422],[-1,503],[-2,503],[-3,503],[0,200]]){
   count=n
   const request=new Request('https://example.org/api/auth/v1/'+path,{method,headers:{authorization:'Bearer aaa.bbb.ccc'},body:JSON.stringify({password,data:{number}})})
   assert.equal((await onRequest({request,env:{...env,NUMBER_SECRET:secret}})).status,status)

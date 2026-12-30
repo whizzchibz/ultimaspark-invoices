@@ -15,7 +15,7 @@ export async function passwordCheck(password,send=fetch){
   const bytes=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(password))
   const hex=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()
   const r=await send('https://api.pwnedpasswords.com/range/'+hex.slice(0,5),{
-   headers:{'Add-Padding':'true','User-Agent':'Ultinvoice-Password-Check'},redirect:'error',signal:AbortSignal.timeout(6000)
+   headers:{'Add-Padding':'true','User-Agent':'Ultinvoice-Password-Check'},redirect:'manual',signal:AbortSignal.timeout(6000)
   })
   if(!r.ok)throw Error()
   const rows=(await r.text()).trim().split(/\r?\n/)
