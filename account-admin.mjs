@@ -1,3 +1,11 @@
+// Managed by Supabase. Preserve the caller JWT only on user-scoped requests.
+function projectKey(env,privileged=false){
+ const group=privileged?'SUPABASE_SECRET_KEYS':'SUPABASE_PUBLISHABLE_KEYS'
+ const name=privileged?'ultinvoice_admin_v124':'ultinvoice_pages_v124'
+ const value=JSON.parse(env.get(group)||'{}')[name]
+ if(typeof value!=='string'||!value.startsWith(privileged?'sb_secret_':'sb_publishable_'))throw Error('Missing project key')
+ return value
+}
 // SHA-1 is used only for the Pwned Passwords range protocol.
 export async function passwordCheck(password,send=fetch){
  const reject=(status,message)=>Response.json({message},{status,headers:{'Cache-Control':'no-store'}})
@@ -20,10 +28,10 @@ export async function passwordCheck(password,send=fetch){
 // Supabase Edge Function: account-admin. Privileged credentials stay in Supabase.
 // A permit stays inside the backend. Auth must consume it in the password transaction.
 async function approved(env,send,person_id,registration,write){
- const key=env.get('SUPABASE_SERVICE_ROLE_KEY')
+ const key=projectKey(env,true)
  async function rpc(cancel_id){
   const r=await send(env.get('SUPABASE_URL')+'/rest/v1/rpc/password_permit',{
-   method:'POST',headers:{apikey:key,authorization:'Bearer '+key,'Content-Type':'application/json'},
+   method:'POST',headers:{apikey:key,'Content-Type':'application/json'},
    body:JSON.stringify({person_id,registration,cancel_id}),redirect:'error'
   })
   if(!r.ok)throw Error()
@@ -37,7 +45,7 @@ async function approved(env,send,person_id,registration,write){
 async function passwordRoute(data,auth,env,send,reply){
  const signup=data.action==='register'
  const url=env.get('SUPABASE_URL')
- const headers={'Content-Type':'application/json',apikey:env.get('SUPABASE_ANON_KEY'),'X-Supabase-Api-Version':'2024-01-01'}
+ const headers={'Content-Type':'application/json',apikey:projectKey(env),'X-Supabase-Api-Version':'2024-01-01'}
  let id=null
  if(signup){
   if(typeof data.email!=='string'||!data.email.trim()||typeof data.captcha!=='string'||!data.captcha)return reply(400,'Complete verification')
@@ -84,10 +92,10 @@ export async function handle(req, env, send=fetch) {
  if(data.action==='delete'&&data.confirm!==data.email)return reply(400,'Type the account email to confirm')
  const url=env.get('SUPABASE_URL')
  try{
-  const gate=await send(url+'/rest/v1/rpc/account_control',{method:'POST',headers:{'Content-Type':'application/json',apikey:env.get('SUPABASE_ANON_KEY'),authorization:auth},body:JSON.stringify({command:data.action,target_id:data.id,expected_email:data.email}),redirect:'error'})
+  const gate=await send(url+'/rest/v1/rpc/account_control',{method:'POST',headers:{'Content-Type':'application/json',apikey:projectKey(env),authorization:auth},body:JSON.stringify({command:data.action,target_id:data.id,expected_email:data.email}),redirect:'error'})
   if(!gate.ok||(await gate.json()).authorized!==true)return reply(403,'Account protected or access denied')
-  const key=env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const headers={apikey:key,authorization:'Bearer '+key,'Content-Type':'application/json'}
+  const key=projectKey(env,true)
+  const headers={apikey:key,'Content-Type':'application/json'}
   const endpoint=url+'/auth/v1/admin/users/'+data.id
   const check=await send(endpoint,{headers,redirect:'error'})
   if(!check.ok)return reply(409,'Refresh the directory and try again')

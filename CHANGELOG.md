@@ -24,3 +24,6 @@ Move privileged RPC implementations into invoice_internal and check new password
 
 ## 1.2.3
 Require single-use password approvals in the Auth transaction for registration, updates and admin resets.
+
+## 1.2.4
+Use named Supabase API keys and preserve caller authorization separately. Add a status-only Pages readiness check.

@@ -62,3 +62,15 @@ console.log('PASS leaked password, padding, outages and safe forwarding')
 const verify=number=>onRequest({request:new Request('https://example.org/api/verify-number',{method:'POST',body:JSON.stringify(number)}),env:{NUMBER_SECRET:secret}})
 assert.equal((await verify(number)).status,204)
 assert.equal((await verify({...number,expires:0})).status,400)
+
+const health=()=>onRequest({env,request:new Request('https://example.org/api/health')})
+global.fetch=async(url,o)=>{
+ assert.equal(url,env.SUPABASE_URL+'/auth/v1/settings')
+ assert.deepEqual(o.headers,{apikey:env.SUPABASE_PUBLISHABLE_KEY})
+ return Response.json({external:{email:true}})
+}
+assert.equal((await health()).status,204)
+global.fetch=async()=>new Response('private',{status:401})
+const unavailable=await health()
+assert.equal(unavailable.status,503)
+assert.ok(!(await unavailable.text()).includes('private'))

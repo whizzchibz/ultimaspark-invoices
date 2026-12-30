@@ -13,6 +13,14 @@ export async function onRequest({request:r,env}) {
   const n=await r.json().catch(()=>null)
   return n&&await valid(env.NUMBER_SECRET,n)?new Response(null,{status:204}):fail(400)
  }
+ if(path==='/health'&&method==='GET'){
+  const headers={'cache-control':'no-store'}
+  try{
+   const probe=await fetch(env.SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY},redirect:'error',signal:AbortSignal.timeout(4500)})
+   if(probe.ok&&typeof (await probe.json()).external?.email==='boolean')return new Response(null,{status:204,headers})
+  }catch{}
+  return fail(503)
+ }
  let body=r.body
  if(path==='/number'&&method==='GET'){
   if(!env.NUMBER_SECRET)return fail(503)

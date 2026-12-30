@@ -35,6 +35,8 @@ try{
  assert.equal(sql("select has_function_privilege('authenticated','public.password_permit(uuid,text,uuid)','execute') or has_function_privilege('anon','public.password_permit(uuid,text,uuid)','execute');"),'f')
  const email='local@example.org',password=crypto.randomUUID()
  const quote=x=>x==null?'null':"'"+x.replaceAll("'","''")+"'"
+const secretKey='sb_secret_'+crypto.randomUUID(),clientKey='sb_publishable_'+crypto.randomUUID()
+const keyMap={SUPABASE_SECRET_KEYS:JSON.stringify({ultinvoice_admin_v124:secretKey}),SUPABASE_PUBLISHABLE_KEYS:JSON.stringify({ultinvoice_pages_v124:clientKey})}
  const send=async(url,o)=>{
   if(url.includes('pwnedpasswords.com/'))return new Response('F'.repeat(35)+':1')
   if(url.endsWith('/verify-number'))return new Response(null,{status:204})
@@ -43,11 +45,11 @@ try{
    const b=JSON.parse(o.body)
    return Response.json(sql('set role service_role;select public.password_permit('+[b.person_id,b.registration,b.cancel_id].map(quote).join(',')+');')||null)
   }
-  const r=call(url.split('/auth/v1/')[1],o.body?JSON.parse(o.body):null,o.headers.authorization?.slice(7),o.method)
+  const r=call(url.split('/auth/v1/')[1],o.body?JSON.parse(o.body):null,o.headers.apikey===secretKey?admin:o.headers.authorization?.slice(7),o.method)
   if(r.status>=400)console.log(phase,r.status,r.data.error_code)
   return Response.json(r.data,{status:r.status})
  }
- const env={get:k=>k==='SUPABASE_SERVICE_ROLE_KEY'?admin:'http://local'}
+ const env={get:k=>k==='SUPABASE_URL'?'http://local':keyMap[k]}
  const route=async(body,token)=>{
   const r=await handle(new Request('http://local',{method:'POST',headers:token?{authorization:'Bearer '+token}:{},body:JSON.stringify(body)}),env,send)
   if(r.status!==200)console.log(phase,r.status,(await r.clone().json()).message?.slice(0,60));assert.equal(r.status,200)
