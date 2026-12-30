@@ -94,3 +94,24 @@ form[data-submit=mail] button[type=submit]{width:100%}
 }
 @keyframes pullSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#pullRefresh.busy svg{animation:none}}
+
+.collectionToggle{display:none}
+@media screen and (max-width:760px){
+ .hero>div>p,#app>.homeIdentity{display:none}
+ .hero>div{padding:14px 8px 20px}
+ .hero h1{font-size:clamp(23px,7vw,29px);margin:0}
+ #app>.homeHeading{margin:0 0 16px;gap:6px}
+ .homeHeading h1{margin:0;font-size:23px}
+ .homeHeading label{font-size:0;gap:0;margin:0}
+ .homeHeading select{font-size:15px;margin:0;min-height:44px;padding:8px 10px}
+ .homeMetrics{margin:0;gap:1px;border:1px solid #d6e6e1;background:#d6e6e1;border-radius:18px 18px 0 0;overflow:hidden}
+ .homeMetrics>.card{background:white;margin:0;border:0;border-radius:0;box-shadow:none;padding:14px 12px;overflow-wrap:anywhere}
+ .homeMetrics small{margin:0 0 4px;color:#47655f}
+ .homeMetrics strong{font-size:clamp(14px,4vw,18px);font-variant-numeric:tabular-nums}
+ .homeMetrics>.card:nth-child(3){background:#e1f4ec;color:#005846}
+ .collectionToggle{display:flex;width:100%;align-items:center;justify-content:space-between;background:white;color:#00644f;border:1px solid #d6e6e1;border-top:none;border-radius:0 0 18px 18px;margin:0 0 18px;padding:10px 14px;min-height:44px}
+ .collectionToggle:after{content:'⌄';font-size:18px;line-height:1}
+ .collectionToggle[aria-expanded=true]:after{transform:rotate(180deg)}
+ .collectionToggle[aria-expanded=false]+#collectionPanel{display:none}
+ #collectionPanel h2{display:none}
+}

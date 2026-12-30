@@ -71,7 +71,12 @@ await share(f.locator('.shareDocument').first(),'Receipt')
 console.log('PASS native invoice and receipt attachments on lists, detail and reports')
 await f.locator('#exportFormat').selectOption('all')
 await save(f.locator('#csv'),'sample-report.pdf')
-await hit('Home');await p.screenshot({path:'dashboard.png'})
+await hit('Home')
+await p.locator('.collectionToggle').click()
+await p.locator('#collectionPanel').waitFor({state:'visible'})
+await p.locator('.collectionToggle').click()
+await p.locator('#collectionPanel').waitFor({state:'hidden'})
+await p.screenshot({path:'dashboard.png',animations:'disabled'})
 for(const width of [320,390]){
  await p.setViewportSize({width,height:720})
  for(const item of ['Home','Invoices','Receipts','Customers','Products & services','Reports','Workspace activity','Profile & branding','Payment accounts']){

@@ -33,3 +33,6 @@ Match invoice previews and A4 exports to the new branded layout with alternating
 
 ## 1.2.6
 Add mobile pull-to-refresh in the app and embedded reports. Save pending invoice edits before reloading and preserve the current page.
+
+## 1.2.7
+Compact mobile overview, expandable collection chart and shorter sign-in header.
