@@ -16,10 +16,11 @@ export async function onRequest({request:r,env}) {
  if(path==='/health'&&method==='GET'){
   const headers={'cache-control':'no-store'}
   try{
-   const probe=await fetch(env.SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY},redirect:'error',signal:AbortSignal.timeout(4500)})
-   if(probe.ok&&typeof (await probe.json()).external?.email==='boolean')return new Response(null,{status:204,headers})
-  }catch{}
-  return fail(503)
+   if(!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')||!env.SUPABASE_URL)return fail(503)
+   const probe=await fetch(env.SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY},redirect:'manual'})
+   if(!probe.ok)return fail(502)
+   return new Response(null,{status:204,headers})
+  }catch{return fail(504)}
  }
  let body=r.body
  if(path==='/number'&&method==='GET'){

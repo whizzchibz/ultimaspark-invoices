@@ -72,5 +72,5 @@ global.fetch=async(url,o)=>{
 assert.equal((await health()).status,204)
 global.fetch=async()=>new Response('private',{status:401})
 const unavailable=await health()
-assert.equal(unavailable.status,503)
+assert.equal(unavailable.status,502)
 assert.ok(!(await unavailable.text()).includes('private'))
